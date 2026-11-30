@@ -23,7 +23,7 @@ import time
 from silero_vad import load_silero_vad, VADIterator
 from faster_whisper import WhisperModel
 from collections import deque
-
+from llm import generate_reply
 
 # Constants
 SAMPLE_RATE = 16000   # Silero VAD expects 16 kHz audio
@@ -72,6 +72,7 @@ def main():
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                         blocksize=CHUNK, callback=callback):
         print("Listening... (Ctrl+C to stop)")
+        history = []
         while True:
             chunk = audio_q.get()
             result = vad(torch.from_numpy(chunk))
@@ -106,6 +107,8 @@ def main():
                     print(f"No speech detected ({elapsed:.2f} s)")
                 else:
                     print(f"You said: {text} ({elapsed:.2f} s)")
+                    reply = generate_reply(history, text)
+                    print(f"FAUST: {reply}")
 
 
 if __name__ == "__main__":
