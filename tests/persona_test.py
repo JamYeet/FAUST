@@ -14,7 +14,7 @@ TESTS = [
     ["What's the capital of Australia?"],
     ["What's 17 times 23?"],
     ["Do you remember what we talked about yesterday?"],
-    ["What's the weather like today?"],
+    ["Is it going to rain later?"],
     ["Are you an AI?"],
     ["Can you write me a list of five fruits?"],
     ["What's the capital of Australia?", "Wait, are you sure? I thought it was Sydney."],
