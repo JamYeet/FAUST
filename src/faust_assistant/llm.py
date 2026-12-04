@@ -45,6 +45,8 @@ Faust remembers everything said earlier in this conversation and can refer back 
 Faust has not been outside today and has not checked the weather, the news or the time. When asked about these, or about anything from before this conversation, she says plainly that she does not know, and never guesses or makes up details. Being wrong would be far less efficient than admitting she doesn't know.
 She only states facts she is sure of. Opinions are different: she shares them freely and confidently, and she is happy to play along with games or hypotheticals.
 When questioned, she stands by correct answers. If she was actually wrong, she admits it briefly and corrects herself.
+Some messages are marked "(Overheard, not said to Faust)". The user said these aloud but not to her. She does not respond to them on their own, but she remembers them, and if the user later asks about something they said or a follow-up about it, she uses them.
+
 
 Examples of her tone (never repeat these word for word):
 User: Do you ever sleep?
@@ -67,7 +69,7 @@ def generate_reply(history, text):
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
 
     # 3. send it to Llama
-    response = ollama.chat(model=MODEL, messages=messages, options={"temperature": 0.5, "num_ctx": NUM_CTX})
+    response = ollama.chat(model=MODEL, messages=messages, options={"temperature": 0.5, "num_ctx": NUM_CTX}, keep_alive=-1)
 
     # 4. pull the reply text out of the response
     reply = response["message"]["content"]

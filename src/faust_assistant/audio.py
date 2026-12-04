@@ -142,6 +142,8 @@ def main():
                         last_reply_time = time.time()
                     else:
                         print(f"(not for Faust) [judge {judge_time:.2f} s]")
+                        history.append({"role": "user",
+                                        "content": f"(Overheard, not said to Faust) {text}"})
 
 
 if __name__ == "__main__":

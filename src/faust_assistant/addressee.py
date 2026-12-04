@@ -35,10 +35,8 @@ def format_context(transcript):
     for entry in transcript:
         if entry["speaker"] == "faust":
             lines.append(f"Faust: {entry['text']}")
-        elif entry["addressed"]:
-            lines.append(f"User (to Faust): {entry['text']}")
         else:
-            lines.append(f"User (not to Faust): {entry['text']}")
+            lines.append(f"User: {entry['text']}")
     return "\n".join(lines) if lines else "(nothing yet)"
 
 
@@ -60,6 +58,7 @@ def is_addressed(text, transcript, seconds_since_reply):
         model=JUDGE_MODEL,
         messages=[{"role": "user", "content": prompt}],
         options={"temperature": 0, "num_ctx": NUM_CTX},
+        keep_alive=-1,
     )
     answer = response["message"]["content"].strip().upper()
     return answer.startswith("YES")
