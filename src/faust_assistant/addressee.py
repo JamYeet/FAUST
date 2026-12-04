@@ -1,0 +1,64 @@
+import ollama
+from llm import NUM_CTX
+
+JUDGE_MODEL = "llama3.1:8b"   # small and fast; it only says YES or NO
+
+JUDGE_PROMPT = """You decide whether the user is speaking to Faust, a voice companion who is always listening.
+
+Faust only responds when she is clearly being spoken to. She never chimes in on conversations that aren't directed at her.
+
+The user is speaking TO Faust if:
+- they address her by name, such as "Faust, what's..." or "Hey Faust"
+- they ask a question or make a request that only makes sense for Faust to answer
+- Faust spoke very recently, and this sounds like a follow-up to her
+
+The user is NOT speaking to Faust if:
+- they mention her but are talking about her to someone else, such as "I'm just talking to Faust"
+- they are talking to someone else, on a call, or to themselves
+- they are reacting to a game, video or something else
+- the word "Faust" appears but makes no sense as a name there, since it may be a mishearing of "fast"
+
+Recent conversation (oldest first):
+{context}
+
+Faust last spoke: {last_spoke}
+
+The user just said: "{text}"
+
+Is the user speaking to Faust? Answer only YES or NO."""
+
+FOLLOWUP_WINDOW = 30   # seconds
+
+
+def format_context(transcript):
+    lines = []
+    for entry in transcript:
+        if entry["speaker"] == "faust":
+            lines.append(f"Faust: {entry['text']}")
+        else:
+            lines.append(f"User: {entry['text']}")
+    return "\n".join(lines) if lines else "(nothing yet)"
+
+
+def is_addressed(text, transcript, seconds_since_reply):
+
+
+    if seconds_since_reply is not None and seconds_since_reply < FOLLOWUP_WINDOW:
+        last_spoke = "just now. The user is most likely still talking to her, unless they are clearly talking to someone else or reacting to something else."
+    else:
+        last_spoke = "not recently. This cannot be a follow-up to her."
+
+    prompt = JUDGE_PROMPT.format(
+        context=format_context(transcript),
+        last_spoke=last_spoke,
+        text=text,
+    )
+
+    response = ollama.chat(
+        model=JUDGE_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        options={"temperature": 0, "num_ctx": NUM_CTX},
+        keep_alive=-1,
+    )
+    answer = response["message"]["content"].strip().upper()
+    return answer.startswith("YES")
