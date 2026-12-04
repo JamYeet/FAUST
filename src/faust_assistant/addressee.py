@@ -1,4 +1,5 @@
 import ollama
+from llm import NUM_CTX
 
 JUDGE_MODEL = "llama3.1:8b"   # small and fast; it only says YES or NO
 
@@ -45,7 +46,7 @@ def is_addressed(text, transcript, seconds_since_reply):
 
 
     if seconds_since_reply is not None and seconds_since_reply < FOLLOWUP_WINDOW:
-        last_spoke = "just now. A short reply from the user may be a follow-up to her."
+        last_spoke = "just now. The user is most likely still talking to her, unless they are clearly talking to someone else or reacting to something else."
     else:
         last_spoke = "not recently. This cannot be a follow-up to her."
 
@@ -58,7 +59,7 @@ def is_addressed(text, transcript, seconds_since_reply):
     response = ollama.chat(
         model=JUDGE_MODEL,
         messages=[{"role": "user", "content": prompt}],
-        options={"temperature": 0},
+        options={"temperature": 0, "num_ctx": NUM_CTX},
     )
     answer = response["message"]["content"].strip().upper()
     return answer.startswith("YES")

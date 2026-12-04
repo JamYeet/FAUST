@@ -1,4 +1,5 @@
 import os
+
 def add_nvidia_dll_paths():
     try:
         import nvidia.cublas
@@ -25,6 +26,7 @@ from faster_whisper import WhisperModel
 from collections import deque
 from llm import generate_reply
 from speak import load_voice, speak
+from addressee import is_addressed
 
 # Constants
 SAMPLE_RATE = 16000   # Silero VAD expects 16 kHz audio
@@ -36,6 +38,7 @@ NO_SPEECH_THRESHOLD = 0.6
 MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S 
 INITIAL_PROMPT = "Hey Faust, what's the time?"
 MODEL_SIZE = "small" 
+JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
 
 
 audio_q = queue.Queue()
@@ -63,7 +66,7 @@ def transcribe(model, audio):
 
 def main():
     vad_model = load_silero_vad()
-    vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE)
+    vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE, min_silence_duration_ms=700)
     whisper_model = load_whisper()
     voice = load_voice()
     
@@ -74,7 +77,10 @@ def main():
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                         blocksize=CHUNK, callback=callback):
         print("Listening... (Ctrl+C to stop)")
-        history = []
+        history = []          # only what's said TO her, plus her replies (her persona sees this)
+        transcript = []       # everything heard and said (the judge sees the last few lines)
+        last_reply_time = None
+        
         while True:
             chunk = audio_q.get()
             result = vad(torch.from_numpy(chunk))
@@ -109,9 +115,33 @@ def main():
                     print(f"No speech detected ({elapsed:.2f} s)")
                 else:
                     print(f"You said: {text} ({elapsed:.2f} s)")
-                    reply = generate_reply(history, text)
-                    print(f"FAUST: {reply}")
-                    speak(voice, reply)
+
+                    if last_reply_time is None:
+                        seconds_since_reply = None
+                    else:
+                        seconds_since_reply = time.time() - last_reply_time
+
+                    t = time.perf_counter()
+                    addressed = is_addressed(text, transcript[-JUDGE_CONTEXT_LINES:], seconds_since_reply)
+                    judge_time = time.perf_counter() - t
+
+                    transcript.append({"time": time.time(), "speaker": "user",
+                                       "text": text, "addressed": addressed})
+
+                    if addressed:
+                        t = time.perf_counter()
+                        reply = generate_reply(history, text)
+                        reply_time = time.perf_counter() - t
+
+                        print(f"FAUST: {reply}")
+                        print(f"  [judge {judge_time:.2f} s | reply {reply_time:.2f} s]")
+
+                        speak(voice, reply)
+                        transcript.append({"time": time.time(), "speaker": "faust",
+                                           "text": reply, "addressed": None})
+                        last_reply_time = time.time()
+                    else:
+                        print(f"(not for Faust) [judge {judge_time:.2f} s]")
 
 
 if __name__ == "__main__":

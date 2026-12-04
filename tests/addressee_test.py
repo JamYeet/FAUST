@@ -8,6 +8,11 @@ sys.path.append(target_dir)
 from addressee import is_addressed, JUDGE_MODEL
 print(f"Judge model: {JUDGE_MODEL}\n")
 
+CHAT = [
+    {"speaker": "user", "text": "Hey Faust", "addressed": True},
+    {"speaker": "faust", "text": "I've been reading. What's on your mind?", "addressed": None},
+]
+
 GAMING = [
     {"speaker": "user", "text": "Okay, this level again", "addressed": False},
     {"speaker": "user", "text": "Where's the checkpoint?", "addressed": False},
@@ -58,6 +63,12 @@ TESTS = [
     # Self-talk questions
     ("Where did I put my keys?",                   [], None, False),
     ("What should I have for dinner?",             [], None, False),
+    
+    # Real follow-ups from the first live run
+    ("I don't know, I'm bored though",    CHAT, 6, True),
+    ("Well, you can ask me questions.",   CHAT, 8, True),
+    ("I don't know yet.",                 CHAT, 5, True),
+    ("Oh come on, that hit me",           CHAT, 6, False),   # still a game reaction
 ]
 
 passed = 0
