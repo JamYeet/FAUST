@@ -1,5 +1,6 @@
 # src/faust_assistant/llm.py
 import ollama
+import sys
 
 MODEL = "llama3.1:8b"
 NUM_CTX = 8192   # how many tokens she can see at once (prompt + conversation)
@@ -79,3 +80,21 @@ def generate_reply(history, text):
 
     # 6. give the reply back to the caller
     return reply
+
+def warm_up():
+    """Check Ollama is running and load the model before listening."""
+    print(f"Loading language model: {MODEL}")
+    try:
+        ollama.chat(
+            model=MODEL,
+            messages=[{"role": "user", "content": "hi"}],
+            options={"num_ctx": NUM_CTX, "num_predict": 1},
+            keep_alive=-1,
+        )
+    except ConnectionError:
+        print("\nCan't reach Ollama. Start the Ollama app (or run `ollama serve`), then try again.")
+        sys.exit(1)
+    except ollama.ResponseError as e:
+        print(f"\nOllama error: {e.error}")
+        print(f"If the model isn't downloaded yet, run: ollama pull {MODEL}")
+        sys.exit(1)

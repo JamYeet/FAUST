@@ -24,7 +24,7 @@ import time
 from silero_vad import load_silero_vad, VADIterator
 from faster_whisper import WhisperModel
 from collections import deque
-from llm import generate_reply
+from llm import generate_reply, warm_up
 from speak import load_voice, speak
 from addressee import judge
 
@@ -75,6 +75,7 @@ def respond(voice, history, transcript, text):
     return time.time()          # becomes the new last_reply_time
 
 def main():
+    warm_up()
     vad_model = load_silero_vad()
     vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE, min_silence_duration_ms=300)
     whisper_model = load_whisper()
