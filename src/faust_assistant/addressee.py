@@ -18,7 +18,7 @@ The user is NOT speaking to Faust if:
 - they are reacting to a game, video or something else
 - the word "Faust" appears but makes no sense as a name there, since it may be a mishearing of "fast"
 
-Recent conversation (oldest first):
+{context_heading} (oldest first):
 {context}
 
 Faust last spoke: {last_spoke}
@@ -44,10 +44,13 @@ def is_addressed(text, transcript, seconds_since_reply):
 
     if seconds_since_reply is not None and seconds_since_reply < FOLLOWUP_WINDOW:
         last_spoke = "just now. The user is most likely still talking to her, unless they are clearly talking to someone else or reacting to something else."
+        context_heading = "Recent conversation (still going)"
     else:
         last_spoke = "not recently. This cannot be a follow-up to her."
+        context_heading = "Earlier conversation (this has ended; the user has not been talking to Faust since)"
 
     prompt = JUDGE_PROMPT.format(
+        context_heading=context_heading,
         context=format_context(transcript),
         last_spoke=last_spoke,
         text=text,
