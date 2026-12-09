@@ -75,6 +75,7 @@ TESTS = [
     ("Faust, what's the capital of",                [], None, "WAIT"),
     ("Faust, what's the capital of Japan?",         [], None, "YES"),
     ("I was thinking maybe we could",               CHAT, 5, "WAIT"),
+    ("Faust, what is the capital of?",             [], None, "WAIT"), 
 ]
 
 passed = 0

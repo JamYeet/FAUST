@@ -71,6 +71,8 @@ They just said: "{text}"
 Did they finish what they were saying, or did they stop mid-sentence and are clearly about to continue?
 A finished thought can be very short, like "Why?", "Okay" or "Thanks", especially when it answers what was just said.
 Only say UNFINISHED if the sentence is obviously cut off, like "What's the capital of" or "I was thinking maybe we could".
+Ignore punctuation completely. The text comes from automatic transcription, which adds punctuation itself and is often wrong. Judge only from the words.
+
 
 Answer with exactly one word: FINISHED or UNFINISHED.
 
