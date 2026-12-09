@@ -26,7 +26,7 @@ from faster_whisper import WhisperModel
 from collections import deque
 from llm import generate_reply
 from speak import load_voice, speak
-from addressee import is_addressed
+from addressee import judge
 
 # Constants
 SAMPLE_RATE = 16000   # Silero VAD expects 16 kHz audio
@@ -39,6 +39,8 @@ MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S
 INITIAL_PROMPT = "Hey Faust, what's the time?"
 MODEL_SIZE = "small" 
 JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
+MAX_WAIT_S = 1.5    # if they stop mid-thought, reply after this long anyway
+MAX_WAITS = 3       # stop waiting after this many WAITs in a row
 
 
 audio_q = queue.Queue()
@@ -62,51 +64,70 @@ def transcribe(model, audio):
         if s.no_speech_prob < NO_SPEECH_THRESHOLD:
             joined += s.text 
     return joined.strip()             
-    
+
+def respond(voice, history, transcript, text):
+    t = time.perf_counter()
+    reply = generate_reply(history, text)
+    print(f"FAUST: {reply}")
+    print(f"  [reply {time.perf_counter() - t:.2f} s]")
+    speak(voice, reply)
+    transcript.append({"time": time.time(), "speaker": "faust", "text": reply, "addressed": None})
+    return time.time()          # becomes the new last_reply_time
 
 def main():
     vad_model = load_silero_vad()
-    vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE, min_silence_duration_ms=700)
+    vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE, min_silence_duration_ms=300)
     whisper_model = load_whisper()
     voice = load_voice()
-    
-    speaking = False                  
-    chunks = []  
+
+    speaking = False
+    chunks = []
     pre_roll = deque(maxlen=PRE_ROLL_CHUNKS)
-                       
+
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                         blocksize=CHUNK, callback=callback):
         print("Listening... (Ctrl+C to stop)")
-        history = []          # only what's said TO her, plus her replies (her persona sees this)
-        transcript = []       # everything heard and said (the judge sees the last few lines)
+        history = []            # only what she should see: what's said to her, overheard lines, her replies
+        transcript = []         # everything heard and said (the judge sees the last few lines)
         last_reply_time = None
-        
+        pending_text = None     # unfinished sentence she's waiting on
+        pending_since = None    # when she started waiting
+        waits = 0
+
         while True:
             chunk = audio_q.get()
             result = vad(torch.from_numpy(chunk))
 
-            if result and 'start' in result: # On start
+            if result and 'start' in result:  # On start
                 speaking = True
-                chunks = list(pre_roll)       
-                print("Speech started") 
+                chunks = list(pre_roll)
+                print("Speech started")
 
-            if speaking: # If speaking
-                chunks.append(chunk) 
+            if speaking:
+                chunks.append(chunk)
             else:
                 pre_roll.append(chunk)
 
-            if result and 'end' in result: # On end
+            # They trailed off mid-sentence and stopped: reply to what we have
+            if pending_text and not speaking and time.time() - pending_since > MAX_WAIT_S:
+                text = pending_text
+                pending_text, waits = None, 0
+                print("(they stopped, replying)")
+                transcript.append({"time": time.time(), "speaker": "user",
+                                   "text": text, "addressed": True})
+                last_reply_time = respond(voice, history, transcript, text)
+
+            if result and 'end' in result:  # On end
                 speaking = False
                 pre_roll.clear()
-                
 
                 audio = np.concatenate(chunks)
                 audio_length = len(audio) / SAMPLE_RATE
-                
+
                 if audio_length < MIN_TOTAL_S:
                     print("Ignored", round(audio_length, 2), "s length clip")
                     continue
-                
+
                 start = time.perf_counter()
                 text = transcribe(whisper_model, audio)
                 elapsed = time.perf_counter() - start
@@ -116,30 +137,32 @@ def main():
                 else:
                     print(f"You said: {text} ({elapsed:.2f} s)")
 
+                    if pending_text:
+                        text = pending_text + " " + text
+
                     if last_reply_time is None:
                         seconds_since_reply = None
                     else:
                         seconds_since_reply = time.time() - last_reply_time
 
                     t = time.perf_counter()
-                    addressed = is_addressed(text, transcript[-JUDGE_CONTEXT_LINES:], seconds_since_reply)
+                    decision = judge(text, transcript[-JUDGE_CONTEXT_LINES:], seconds_since_reply)
                     judge_time = time.perf_counter() - t
 
+                    if decision == "WAIT" and waits < MAX_WAITS:
+                        pending_text, pending_since = text, time.time()
+                        waits += 1
+                        print(f"(waiting for more...) [judge {judge_time:.2f} s]")
+                        continue
+
+                    pending_text, waits = None, 0
+                    addressed = decision != "NO"      # a WAIT at the limit counts as YES
                     transcript.append({"time": time.time(), "speaker": "user",
                                        "text": text, "addressed": addressed})
 
                     if addressed:
-                        t = time.perf_counter()
-                        reply = generate_reply(history, text)
-                        reply_time = time.perf_counter() - t
-
-                        print(f"FAUST: {reply}")
-                        print(f"  [judge {judge_time:.2f} s | reply {reply_time:.2f} s]")
-
-                        speak(voice, reply)
-                        transcript.append({"time": time.time(), "speaker": "faust",
-                                           "text": reply, "addressed": None})
-                        last_reply_time = time.time()
+                        print(f"  [judge {judge_time:.2f} s]")
+                        last_reply_time = respond(voice, history, transcript, text)
                     else:
                         print(f"(not for Faust) [judge {judge_time:.2f} s]")
                         history.append({"role": "user",

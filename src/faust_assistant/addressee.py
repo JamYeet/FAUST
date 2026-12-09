@@ -29,7 +29,6 @@ Is the user speaking to Faust? Answer only YES or NO."""
 
 FOLLOWUP_WINDOW = 30   # seconds
 
-
 def format_context(transcript):
     lines = []
     for entry in transcript:
@@ -62,3 +61,39 @@ def is_addressed(text, transcript, seconds_since_reply):
     )
     answer = response["message"]["content"].strip().upper()
     return answer.startswith("YES")
+
+
+COMPLETE_PROMPT = """Someone is talking out loud. Here is the recent conversation:
+{context}
+
+They just said: "{text}"
+
+Did they finish what they were saying, or did they stop mid-sentence and are clearly about to continue?
+A finished thought can be very short, like "Why?", "Okay" or "Thanks", especially when it answers what was just said.
+Only say UNFINISHED if the sentence is obviously cut off, like "What's the capital of" or "I was thinking maybe we could".
+Ignore punctuation completely. The text comes from automatic transcription, which adds punctuation itself and is often wrong. Judge only from the words.
+
+
+Answer with exactly one word: FINISHED or UNFINISHED.
+
+Answer:"""
+
+
+def is_complete(text, transcript):
+    prompt = COMPLETE_PROMPT.format(context=format_context(transcript), text=text)
+    response = ollama.chat(
+        model=JUDGE_MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        options={"temperature": 0, "num_ctx": NUM_CTX},
+        keep_alive=-1,
+    )
+    answer = response["message"]["content"].strip().upper()
+    return not answer.startswith("UNFINISHED")
+
+
+def judge(text, transcript, seconds_since_reply):
+    if not is_addressed(text, transcript, seconds_since_reply):
+        return "NO"
+    if not is_complete(text, transcript):
+        return "WAIT"
+    return "YES"
