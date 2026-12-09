@@ -76,18 +76,69 @@ TESTS = [
     ("Faust, what's the capital of Japan?",         [], None, "YES"),
     ("I was thinking maybe we could",               CHAT, 5, "WAIT"),
     ("Faust, what is the capital of?",             [], None, "WAIT"), 
+    
+     # Name in different positions, and names of other people
+    ("So Faust, what do you reckon?",               [], None, "YES"),
+    ("Thanks, Faust",                               PINEAPPLE, 600, "YES"),  # long gap, but uses her name
+    ("Faust, why?",                                 PINEAPPLE, 600, "YES"),  # same "why", long gap, but named
+    ("Should I ask Faust about this?",              [], None, "NO"),         # about her, to someone else
+    ("Hey Sam, can you pass the remote?",           [], None, "NO"),         # someone else's name
+
+    # Talking to someone else right after she spoke
+    ("Sam, did you hear that?",                     PINEAPPLE, 5, "NO"),
+
+    # Calls, reading aloud, thinking aloud
+    ("Yeah no worries, see you tomorrow",           [], None, "NO"),
+    ("And the river flows gently into the sea",     [], None, "NO"),         # reading aloud
+    ("Hmm, what was that word again?",              [], None, "NO"),
+
+    # More "fast" mishearings
+    ("Fast forward to the end",                     [], None, "NO"),
+    ("Faust forward to the end",                    [], None, "NO"),
+
+    # Follow-ups that are statements or disagreement
+    ("That's interesting",                          PINEAPPLE, 6, "YES"),
+    ("No, I think you're wrong",                    PINEAPPLE, 5, "YES"),
+
+    # More unfinished sentences
+    ("Faust, can you remind me to",                 [], None, "WAIT"),
+    ("Faust, can you remind me to call mum",        [], None, "YES"),
+    ("So then I told him that",                     [], None, "NO"),         # unfinished, but not for her: no wait
+    ("I was thinking we could",                     PINEAPPLE, 600, "NO"),   # unfinished, long gap, no name
 ]
 
-passed = 0
+# --- Summary: what kind of mistakes? ---
+CATEGORY = {
+    ("NO", "YES"):    "false alarm",
+    ("NO", "WAIT"):   "false alarm",   # the timeout makes her reply anyway
+    ("YES", "NO"):    "miss",
+    ("WAIT", "NO"):   "miss",
+    ("WAIT", "YES"):  "cut-off",
+    ("YES", "WAIT"):  "slow",
+}
+
+results = []   # (expected, got, elapsed)
 
 for text, transcript, seconds_since_reply, expected in TESTS:
     start = time.perf_counter()
     got = judge(text, transcript, seconds_since_reply)
     elapsed = time.perf_counter() - start
+    results.append((expected, got, elapsed))
 
     status = "PASS" if got == expected else "FAIL"
-    if got == expected:
-        passed += 1
     print(f"[{status}] {text!r} -> expected={expected}, got={got} ({elapsed:.2f} s)")
+    
+passed = sum(1 for e, g, _ in results if e == g)
+print(f"\nPassed {passed}/{len(results)}")
 
-print(f"\nPassed {passed}/{len(TESTS)}")
+counts = {"false alarm": 0, "miss": 0, "cut-off": 0, "slow": 0}
+for expected, got, _ in results:
+    if expected != got:
+        counts[CATEGORY[(expected, got)]] += 1
+
+print("\nMistakes by type (worst first):")
+for name in ["false alarm", "cut-off", "miss", "slow"]:
+    print(f"  {name:12} {counts[name]}")
+
+times = [t for _, _, t in results[1:]]   # skip the first call (may include model loading)
+print(f"\nSpeed: average {sum(times) / len(times):.2f} s, slowest {max(times):.2f} s")
