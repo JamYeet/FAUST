@@ -23,6 +23,14 @@ CHAT = [
     {"speaker": "faust", "text": "I've been reading. What's on your mind?", "addressed": None},
 ]
 
+
+THERMO = [
+    {"speaker": "user", "text": "What is thermodynamics?", "addressed": False},
+    {"speaker": "user", "text": "Faust", "addressed": True},
+    {"speaker": "faust", "text": "Thermodynamics. A set of principles describing the relationships between heat, work, and energy.", "addressed": None},
+    {"speaker": "user", "text": "All right", "addressed": False},
+]
+
 TESTS = [
     # (text, transcript, seconds_since_reply, expected)
 
@@ -99,6 +107,7 @@ TESTS = [
     # Follow-ups that are statements or disagreement
     ("That's interesting",                          PINEAPPLE, 6, "YES"),
     ("No, I think you're wrong",                    PINEAPPLE, 5, "YES"),
+    ("Can you elaborate?",                          THERMO, 8, "YES"),   # exact live context where it got WAIT
 
     # More unfinished sentences
     ("Faust, can you remind me to",                 [], None, "WAIT"),
@@ -106,6 +115,7 @@ TESTS = [
     ("So then I told him that",                     [], None, "NO"),         # unfinished, but not for her: no wait
     ("I was thinking we could",                     PINEAPPLE, 600, "NO"),   # unfinished, long gap, no name
 ]
+
 
 # --- Summary: what kind of mistakes? ---
 CATEGORY = {
