@@ -81,6 +81,45 @@ def generate_reply(history, text):
     # 6. give the reply back to the caller
     return reply
 
+SENTENCE_ENDS = ".?!"
+
+
+def split_sentence(buffer):
+    """If buffer contains a complete sentence, return (sentence, rest). Otherwise (None, buffer)."""
+    for i, ch in enumerate(buffer[:-1]):
+        if ch in SENTENCE_ENDS and buffer[i + 1].isspace():
+            if ch == "." and i > 0 and buffer[i - 1] == ".":
+                continue                       # part of "...", so not a sentence end
+            return buffer[:i + 1].strip(), buffer[i + 1:]
+    return None, buffer
+
+
+def stream_reply(history, text):
+    """Like generate_reply, but yields Faust's reply one sentence at a time."""
+    history.append({"role": "user", "content": text})
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
+
+    full_reply = ""
+    buffer = ""
+    for chunk in ollama.chat(model=MODEL, messages=messages, stream=True,
+                             options={"temperature": 0.5, "num_ctx": NUM_CTX},
+                             keep_alive=-1):
+        piece = chunk["message"]["content"]
+        full_reply += piece
+        buffer += piece
+
+        while True:                            # a chunk might complete more than one sentence
+            sentence, buffer = split_sentence(buffer)
+            if sentence is None:
+                break
+            if sentence:
+                yield sentence
+
+    if buffer.strip():                         # the last sentence often has no space after it
+        yield buffer.strip()
+
+    history.append({"role": "assistant", "content": full_reply})
+
 def warm_up():
     """Check Ollama is running and load the model before listening."""
     print(f"Loading language model: {MODEL}")

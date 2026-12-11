@@ -24,7 +24,7 @@ import time
 from silero_vad import load_silero_vad, VADIterator
 from faster_whisper import WhisperModel
 from collections import deque
-from llm import generate_reply, warm_up
+from llm import generate_reply, stream_reply, warm_up
 from speak import load_voice, speak
 from addressee import judge
 
@@ -52,12 +52,11 @@ def callback(indata, frames, time, status):
 def load_whisper():
     print(f"Loading Whisper model: {MODEL_SIZE}")
     model = WhisperModel(MODEL_SIZE, device="cuda", compute_type="float16")
+    transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))   # warm-up: 1 s of silence
     return model
 
 
 def transcribe(model, audio):
-    
-
     segments, info = model.transcribe(audio, language="en", initial_prompt=INITIAL_PROMPT)
     joined = ""
     for s in segments:
@@ -67,10 +66,15 @@ def transcribe(model, audio):
 
 def respond(voice, history, transcript, text):
     t = time.perf_counter()
-    reply = generate_reply(history, text)
-    print(f"FAUST: {reply}")
-    print(f"  [reply {time.perf_counter() - t:.2f} s]")
-    speak(voice, reply)
+    sentences = []
+    for sentence in stream_reply(history, text):
+        if not sentences:
+            print(f"  [first sentence {time.perf_counter() - t:.2f} s]")
+        print(f"FAUST: {sentence}")
+        speak(voice, sentence)
+        sentences.append(sentence)
+
+    reply = " ".join(sentences)
     transcript.append({"time": time.time(), "speaker": "faust", "text": reply, "addressed": None})
     return time.time()          # becomes the new last_reply_time
 
