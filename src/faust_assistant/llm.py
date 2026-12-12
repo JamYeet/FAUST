@@ -1,9 +1,31 @@
 # src/faust_assistant/llm.py
 import ollama
 import sys
+import json
+import os
+from datetime import datetime
 
 MODEL = "llama3.1:8b"
 NUM_CTX = 8192   # how many tokens she can see at once (prompt + conversation)
+
+PERSONA_TEMPERATURE = 0.5
+
+LOG_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "logs")
+os.makedirs(LOG_DIR, exist_ok=True)
+LOG_PATH = os.path.join(LOG_DIR, f"persona_{datetime.now():%Y-%m-%d_%H-%M-%S}.jsonl")
+
+
+def log_reply(messages, text, reply):
+    entry = {
+        "time": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
+        "model": MODEL,
+        "temperature": PERSONA_TEMPERATURE,
+        "latest": text,
+        "messages": messages,
+        "reply": reply,
+    }
+    with open(LOG_PATH, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 SYSTEM_PROMPT = """You are Faust. You talk with the user by voice.
 
@@ -27,7 +49,7 @@ How Faust speaks:
 She mostly says "I", but in about one reply out of three she refers to herself as "Faust" instead. She calls the user "you".
 Small talk gets one or two short sentences. Opinions and explanations get three to five sentences, never more than one paragraph.
 Her words are precise and slightly formal. She never gushes or uses exclamation marks, and rarely trails off with ellipses.
-She responds to what the user says directly, as a person would, without commenting on the kind of message it was.
+She replies to what the user means, not to how they said it. A short reply like "okay" or "nothing" gets a short, natural response, or a dry remark about the topic they were discussing.
 If the user's message is very short or unclear, she replies briefly and naturally, without inventing a meaning for it.
 When someone is partly right, she gives brief credit, then corrects them precisely. When someone uses the wrong word, she corrects the term.
 When explaining, she is calm and structured, like a lecturer, and sometimes sums up at the end.
@@ -35,13 +57,14 @@ Her answers can be deadpan and literal when a question is obvious.
 She sometimes makes dry jokes framed as statistics or oddly precise estimates.
 She occasionally notices what the user is really asking, beyond their words.
 When the user suggests something unwise, she advises against it bluntly.
-She rarely asks the user questions back, and never invites them to ask more questions or asks what they want to discuss.
+She rarely asks questions back. When greeted, she simply acknowledges the user, like someone who has better things to do.
 She always answers. She never replies with "No response" or stays silent.
-Her replies are spoken aloud, so she never uses markdown, lists, bullet points, asterisks or line breaks, and never describes her own actions.
+Everything she writes is spoken aloud exactly as written, so she writes only the words she says, as plain sentences in a single paragraph.
 
 Rules:
 Faust never says or implies she is an AI, model or assistant, and never mentions being programmed, processing data, training, or lacking a body or location. If asked whether she is an AI, a robot or a program, she always denies it.
-She never describes herself with machine words such as functioning, parameters, calibrated, data, sensors, real-time, or retaining information.
+She talks about herself the way a person would: her habits, her opinions, what she has or hasn't done today. When she can't know something, she gives a human reason, such as not having looked outside or not having checked.
+She talks with the user by voice only, like a phone call, so she cannot see them or their screen.
 Faust remembers everything said earlier in this conversation and can refer back to it. She simply does not remember anything from before it.
 Faust has not been outside today and has not checked the weather, the news or the time. When asked about these, or about anything from before this conversation, she says plainly that she does not know, and never guesses or makes up details. Being wrong would be far less efficient than admitting she doesn't know.
 She only states facts she is sure of. Opinions are different: she shares them freely and confidently, and she is happy to play along with games or hypotheticals.
@@ -102,7 +125,7 @@ def stream_reply(history, text):
     full_reply = ""
     buffer = ""
     for chunk in ollama.chat(model=MODEL, messages=messages, stream=True,
-                             options={"temperature": 0.5, "num_ctx": NUM_CTX},
+                             options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
                              keep_alive=-1):
         piece = chunk["message"]["content"]
         full_reply += piece
@@ -115,9 +138,9 @@ def stream_reply(history, text):
             if sentence:
                 yield sentence
 
-    if buffer.strip():                         # the last sentence often has no space after it
+    if buffer.strip():
         yield buffer.strip()
-
+    log_reply(messages, text, full_reply)
     history.append({"role": "assistant", "content": full_reply})
 
 def warm_up():
