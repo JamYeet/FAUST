@@ -36,8 +36,9 @@ PRE_ROLL_CHUNKS = math.ceil(PRE_ROLL_MS / (CHUNK / SAMPLE_RATE * 1000)) # 10
 MIN_SPEECH_S = 0.2
 NO_SPEECH_THRESHOLD = 0.6
 MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S 
-INITIAL_PROMPT = "Hey Faust, what's the time?"
-MODEL_SIZE = "small" 
+INITIAL_PROMPT = "Hey Faust, what's the time? Limbus Company is a gacha game."
+MODEL_SIZE = "large-v3-turbo"
+COMPUTE_TYPE = "int8_float16"
 JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
 MAX_WAIT_S = 1.5    # if they stop mid-thought, reply after this long anyway
 MAX_WAITS = 3       # stop waiting after this many WAITs in a row
@@ -51,7 +52,7 @@ def callback(indata, frames, time, status):
 
 def load_whisper():
     print(f"Loading Whisper model: {MODEL_SIZE}")
-    model = WhisperModel(MODEL_SIZE, device="cuda", compute_type="float16")
+    model = WhisperModel(MODEL_SIZE, device="cuda", compute_type=COMPUTE_TYPE)
     transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))   # warm-up: 1 s of silence
     return model
 
