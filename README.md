@@ -15,7 +15,7 @@ Microphone
 Speech detection (Silero VAD)        finds where speech starts and stops
    │
    ▼
-Transcription (Whisper, small)       turns speech into text, locally on the GPU
+Transcription (Whisper large-v3-turbo) turns speech into text, locally on the GPU
    │
    ▼
 Judge (Llama 3.1 8B via Ollama)      is the user talking to Faust? YES / NO / WAIT
@@ -23,13 +23,17 @@ Judge (Llama 3.1 8B via Ollama)      is the user talking to Faust? YES / NO / WA
    ├── NO   → stays quiet, but keeps the line in her history as "overheard"
    ├── WAIT → the sentence sounds unfinished; waits for the rest, then judges again
    └── YES  ↓
-Reply (Llama 3.1 8B, in character)   Faust's persona: dry, efficient, composed
+Look-up router (Llama 3.1 8B)        does this need current or niche info? writes a search query
    │
+   ├── needed → web search (Tavily), results given to Faust as her own knowledge
    ▼
-Voice (Piper TTS)                    speaks the reply aloud
+Reply (Llama 3.1 8B, in character)   Faust's persona: dry, efficient, composed
+   │                                 streamed sentence by sentence
+   ▼
+Voice (Piper TTS)                    speaks each sentence as soon as it's ready
 ```
 
-Everything runs locally. Nothing is sent to the cloud.
+Everything runs locally except the optional look-ups, which send only a short search query (see [Privacy](#privacy)).
 
 ### The judge
 
@@ -42,30 +46,47 @@ The judge is the core of FAUST. It looks at the new sentence, the last few lines
 
 Anything with a clear rule, like timing, is decided in code. Only the judgement calls go to the language model.
 
+### Live look-ups
+
+Faust can't know today's weather or a game released last year, so a small router decides whether a question needs current or niche information. If it does, the router writes a short search query (using recent context, today's date and your location), and the top results are passed to Faust just for that reply.
+
+In character, she doesn't "search the internet": like Faust in *Limbus Company*, she simply knows, because she draws on the Gesellschaft. If a look-up fails or isn't set up, she answers from her own knowledge.
+
+- "Faust, what's the weather tomorrow?" → `Sydney weather forecast Wednesday 16 December`
+- "What about Thursday?" → `Sydney weather forecast Thursday 17 December`
+- "Faust, what's the capital of Australia?" → no look-up
+
+### Speed
+
+- Models are warmed up at startup, so the first reply isn't slowed by loading.
+- Replies are streamed: Faust starts speaking her first sentence (about 0.1–0.3 s after the judge) while the rest is still being written.
+- A look-up adds about 1–2 s for the search.
+
 ## Evaluation
 
 **Judge:** `tests/addressee_test.py` runs a labelled test set (direct address, mentions, other people's names, gaming self-talk, follow-ups at different delays, mishearings, unfinished sentences), and reports mistakes by type:
 
 | Result | |
 |---|---|
-| Accuracy | **48 / 48** |
+| Accuracy | **48 / 49** |
 | False alarms (replies when not spoken to) | 0 |
 | Misses (ignores the user) | 0 |
 | Cut-offs (replies to half a sentence) | 0 |
-| Average decision time | ~0.12 s |
+| Slow (waits when it didn't need to) | 1 |
 
-Model choice: on the first test set, Llama 3.2 3B scored 19/22 (with false alarms on open questions), while Llama 3.1 8B got every case right, so the 8B is used for both the judge and replies.
+Model choice: on the first test set, Llama 3.2 3B scored 19/22 (with false alarms on open questions), while Llama 3.1 8B got every case right, so the 8B is used for the judge, the router and replies.
 
-**Persona:** `tests/persona_test.py` asks a fixed set of 10 questions (small talk, opinions, facts, made-up memories, staying in character, formatting, pushback), and the answers are scored against a character checklist.
+**Persona:** `tests/persona_test.py` runs 24 cases (taken from live sessions plus general questions), 3 times each since replies vary, and flags known slip types: commenting on the user's message instead of replying, talking like a machine, asking what to talk about, claiming things she can't do, and formatting that doesn't work out loud. Current result: **61 / 72** clean replies. Remaining slips are tracked in #23.
 
-These test sets are hand-written, plus cases taken from live sessions. A larger set from real speech is planned (#9).
+**Logs:** every reply is logged to `logs/` (one file per session) with the exact messages Faust saw, so live mistakes can be traced and turned into test cases. The folder is gitignored, since it holds real conversations.
 
 ## Requirements
 
-- Windows with an NVIDIA GPU (developed on an RTX 3070, 8 GB)
+- Windows with an NVIDIA GPU with 8 GB of VRAM (developed on an RTX 3070). With FAUST running, about 7.5 GB is in use, so close other GPU-heavy apps such as games.
 - Python 3.11
 - [Ollama](https://ollama.com) with the `llama3.1:8b` model
 - A microphone and **headphones** (on speakers, Faust can hear herself; see #7)
+- Optional: a free [Tavily](https://tavily.com) API key for live look-ups
 
 ## Setup
 
@@ -74,7 +95,7 @@ git clone https://github.com/JamYeet/FAUST.git
 cd FAUST
 python -m venv .venv
 source .venv/Scripts/activate        # Git Bash; on PowerShell: .venv\Scripts\Activate.ps1
-pip install numpy sounddevice torch silero-vad faster-whisper nvidia-cublas-cu12 nvidia-cudnn-cu12 ollama piper-tts
+pip install numpy sounddevice torch silero-vad faster-whisper nvidia-cublas-cu12 nvidia-cudnn-cu12 ollama piper-tts tavily-python python-dotenv
 ollama pull llama3.1:8b
 ```
 
@@ -84,6 +105,16 @@ Download a Piper voice into `voices/` (both files):
 - `en_GB-jenny_dioco-medium.onnx.json`
 
 from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/jenny_dioco/medium).
+
+**Live look-ups (optional):** create a file called `.env` in the project folder containing:
+
+```
+TAVILY_API_KEY=your-key-here
+```
+
+`.env` is gitignored. Never commit or share your key. Without a key, FAUST runs normally, just without look-ups.
+
+The Whisper model (about 1.6 GB) downloads automatically on the first run.
 
 ## Run
 
@@ -99,13 +130,24 @@ Talk normally. Use her name to start a conversation; follow-ups right after she 
 
 ```bash
 python tests/addressee_test.py     # judge accuracy, mistakes by type, speed
-python tests/persona_test.py       # persona answers to score by hand
+python tests/persona_test.py       # persona slips by type, 3 runs per case
 ```
+
+## Privacy
+
+Audio, transcripts and conversations never leave your computer: speech detection, transcription and all language-model calls run locally. The only exception is live look-ups: when a question needs current information, a short search query (for example `Sydney weather forecast Thursday 17 December`) is sent to Tavily. Your words, the conversation and the audio are not sent.
 
 ## Roadmap
 
 - **v1: Working demo** ✅ (listening, transcription, judge, persona replies, voice, evaluation)
-- **v2: Real assistant** (in progress): streaming replies, interruptions, long-term memory, live look-ups, a better voice, a tray app with a mute toggle, and a packaged `.exe`
+- **v2: Real assistant** (in progress)
+  - ✅ Streaming replies and model warm-up
+  - ✅ More accurate speech-to-text (Whisper large-v3-turbo)
+  - ✅ Live look-ups
+  - Tests and CI (#10)
+  - Tray app with a mute toggle, and a packaged `.exe` (#30)
+  - Demo video (#11)
+- **Future:** long-term memory and a user profile (#8), interruptions (#7), a better voice (#24), proactive help (#25), manual overrides (#6)
 
 See the [issues](https://github.com/JamYeet/FAUST/issues) for details.
 
