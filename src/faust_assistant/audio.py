@@ -1,4 +1,5 @@
 import os
+from lookup import lookup
 
 def add_nvidia_dll_paths():
     try:
@@ -36,7 +37,7 @@ PRE_ROLL_CHUNKS = math.ceil(PRE_ROLL_MS / (CHUNK / SAMPLE_RATE * 1000)) # 10
 MIN_SPEECH_S = 0.2
 NO_SPEECH_THRESHOLD = 0.6
 MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S 
-INITIAL_PROMPT = "Hey Faust, what's the time? Limbus Company is a gacha game."
+INITIAL_PROMPT = "Hey Faust, what's the time?"
 MODEL_SIZE = "large-v3-turbo"
 COMPUTE_TYPE = "int8_float16"
 JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
@@ -68,7 +69,8 @@ def transcribe(model, audio):
 def respond(voice, history, transcript, text):
     t = time.perf_counter()
     sentences = []
-    for sentence in stream_reply(history, text):
+    knowledge = lookup(text, transcript[-(JUDGE_CONTEXT_LINES + 1):-1])
+    for sentence in stream_reply(history, text, knowledge):
         if not sentences:
             print(f"  [first sentence {time.perf_counter() - t:.2f} s]")
         print(f"FAUST: {sentence}")
