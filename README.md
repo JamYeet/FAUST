@@ -1,5 +1,7 @@
 # FAUST
 
+![Tests](https://github.com/JamYeet/FAUST/actions/workflows/tests.yml/badge.svg)
+
 **Faust Always Understands Small Talk**: an always-on, local voice assistant that only responds when you're talking to it.
 
 Most voice assistants need a wake word. FAUST doesn't. She listens all the time and decides for herself whether you're speaking to her, staying quiet when you mutter at a game, talk to someone else, or mention her in passing, and answering when you actually address her.
