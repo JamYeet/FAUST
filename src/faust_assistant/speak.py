@@ -23,7 +23,7 @@ def synthesize_piece(voice, text):
     return np.concatenate(chunks)
 
 
-def speak(voice, text):
+def speak(voice, text, volume=VOLUME):
     text = text.replace("Faust", "Fowst")
     text = text.replace("…", "...")
 
@@ -46,7 +46,7 @@ def speak(voice, text):
     breath = random.uniform(BREATH_MIN, BREATH_MAX)
     audio_parts.append(np.zeros(int(sample_rate * breath), dtype=np.float32))
 
-    audio = np.concatenate(audio_parts) * VOLUME
+    audio = np.concatenate(audio_parts) * volume
 
     sd.play(audio, sample_rate)
     sd.wait()
