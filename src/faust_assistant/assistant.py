@@ -11,21 +11,49 @@ import torch
 from silero_vad import load_silero_vad, VADIterator
 
 from audio import SAMPLE_RATE, CHUNK, PRE_ROLL_CHUNKS, MIN_TOTAL_S, audio_q, callback, load_whisper, transcribe
-from llm import stream_reply, warm_up
+import cloud
+from llm import warm_up, stream_reply as local_stream_reply
+from lookup import lookup
 from speak import load_voice, speak
 from addressee import judge
-from lookup import lookup
 
 JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
 MAX_WAIT_S = 1.5           # if they stop mid-thought, reply after this long anyway
 MAX_WAITS = 3              # stop waiting after this many WAITs in a row
+CLOUD_COOLDOWN_S = 60      # after a Groq rate limit, stay local this long if Groq doesn't say
+
+cloud_off_until = 0
+
+
+def reply_sentences(history, transcript, text):
+    """Groq first; the original local path if Groq is unavailable."""
+    global cloud_off_until
+    if time.time() >= cloud_off_until:
+        spoken = []
+        try:
+            for sentence in cloud.stream_reply(history, text):
+                spoken.append(sentence)
+                yield sentence
+            return
+        except Exception as e:
+            if "rate_limit" in str(e):
+                response = getattr(e, "response", None)   # Groq says how long to wait
+                wait = float(response.headers.get("retry-after", CLOUD_COOLDOWN_S)) if response is not None else CLOUD_COOLDOWN_S
+                cloud_off_until = time.time() + wait
+            print(f"  [cloud unavailable: {type(e).__name__}, using local]")
+            if spoken:                       # failed mid-reply: keep what she said
+                history.append({"role": "assistant", "content": " ".join(spoken)})
+                return
+            history.pop()                    # cloud already added the user line
+
+    knowledge = lookup(text, transcript[-(JUDGE_CONTEXT_LINES + 1):-1])
+    yield from local_stream_reply(history, text, knowledge)
 
 
 def respond(voice, history, transcript, text, state):
     t = time.perf_counter()
     sentences = []
-    knowledge = lookup(text, transcript[-(JUDGE_CONTEXT_LINES + 1):-1])
-    for sentence in stream_reply(history, text, knowledge):
+    for sentence in reply_sentences(history, transcript, text):
         if state.stop.is_set():
             break                              # Quit was pressed mid-reply
         if not sentences:
