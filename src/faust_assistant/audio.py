@@ -26,7 +26,7 @@ CHUNK = 512           # Silero needs exactly 512 samples per chunk (~32 ms)
 PRE_ROLL_MS = 300
 PRE_ROLL_CHUNKS = math.ceil(PRE_ROLL_MS / (CHUNK / SAMPLE_RATE * 1000)) # 10
 MIN_SPEECH_S = 0.2
-NO_SPEECH_THRESHOLD = 0.6
+LOGPROB_THRESHOLD = -0.8     # below this, Whisper is guessing (breaths become "Thank you", "You")
 MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S 
 INITIAL_PROMPT = None
 MODEL_SIZE = "large-v3-turbo"
@@ -50,6 +50,7 @@ def transcribe(model, audio):
     segments, info = model.transcribe(audio, language="en", initial_prompt=INITIAL_PROMPT)
     joined = ""
     for s in segments:
-        if s.no_speech_prob < NO_SPEECH_THRESHOLD:
-            joined += s.text 
+        print(f"    [seg {s.text.strip()!r}: logprob={s.avg_logprob:.2f}]")
+        if s.avg_logprob > LOGPROB_THRESHOLD:
+            joined += s.text
     return joined.strip()
