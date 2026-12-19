@@ -7,8 +7,11 @@ target_dir = os.path.join(os.path.dirname(__file__), "..", "src", "faust_assista
 sys.path.append(target_dir)
 
 from lookup import route
-from llm import MODEL
-print(f"Router model: {MODEL}\n")
+from cloud import route, CLOUD_MODEL
+print(f"Router model: {CLOUD_MODEL}\n")
+
+
+
 
 WEATHER = [
     {"speaker": "user", "text": "Faust, what's the weather tomorrow?", "addressed": True},
@@ -108,7 +111,17 @@ results = []   # (should_search, query, elapsed)
 
 for text, transcript, should_search in TESTS:
     start = time.perf_counter()
-    query = route(text, transcript)
+    while True:
+        try:
+            query = route(text, transcript)
+            break
+        except Exception as e:
+            if "rate_limit" not in str(e):
+                raise
+            response = getattr(e, "response", None)   # Groq says how long to wait
+            wait = float(response.headers.get("retry-after", 5)) + 0.5 if response is not None else 5
+            print(f"  (rate limited, waiting {wait:.1f} s)")
+            time.sleep(wait)
     elapsed = time.perf_counter() - start
     results.append((should_search, query, elapsed))
 

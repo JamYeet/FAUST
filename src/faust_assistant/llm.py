@@ -120,10 +120,17 @@ def split_sentence(buffer):
     return None, buffer
 
 
+CLOCK_NOTE = "Faust has just checked the clock: it is {now}."
+
+
+def clock_note():
+    return CLOCK_NOTE.format(now=f"{datetime.now():%I:%M %p on %A %d %B %Y}")
+
+
 def stream_reply(history, text, knowledge=None):
     """Like generate_reply, but yields Faust's reply one sentence at a time."""
     history.append({"role": "user", "content": text})
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
+    messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n\n" + clock_note()}] + history
     
     if knowledge:
         note = {"role": "system", "content": KNOWLEDGE_NOTE.format(knowledge=knowledge)}
