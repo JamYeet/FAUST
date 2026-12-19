@@ -7,8 +7,11 @@ target_dir = os.path.join(os.path.dirname(__file__), "..", "src", "faust_assista
 sys.path.append(target_dir)
 
 from lookup import route
-from llm import MODEL
-print(f"Router model: {MODEL}\n")
+from cloud import route, CLOUD_MODEL
+print(f"Router model: {CLOUD_MODEL}\n")
+
+
+
 
 WEATHER = [
     {"speaker": "user", "text": "Faust, what's the weather tomorrow?", "addressed": True},
