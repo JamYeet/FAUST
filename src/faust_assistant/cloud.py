@@ -8,7 +8,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 from groq import Groq
 
-from llm import SYSTEM_PROMPT, KNOWLEDGE_NOTE, PERSONA_TEMPERATURE, split_sentence
+from llm import SYSTEM_PROMPT, KNOWLEDGE_NOTE, PERSONA_TEMPERATURE, split_sentence, clock_note
 from lookup import LOCATION, search
 
 load_dotenv()                                   # reads GROQ_API_KEY from .env
@@ -43,7 +43,7 @@ SEARCH_TOOL = {
     },
 }
 
-TOOL_NOTE = """Today is {today}. The user lives in {location}.
+TOOL_NOTE = """{clock} The user lives in {location}.
 Faust can use the web_search tool when a good answer needs current or specialised information she couldn't otherwise know. For anything else, she simply replies."""
 
 
@@ -55,7 +55,7 @@ def check_client():
 def build_messages(history, knowledge=None):
     """Persona + tool note first, then the conversation. Knowledge goes just before the latest line."""
     system = SYSTEM_PROMPT + "\n\n" + TOOL_NOTE.format(
-        today=f"{datetime.now():%A %d %B %Y}", location=LOCATION)
+        clock=clock_note(), location=LOCATION)
     messages = [{"role": "system", "content": system}] + history
     if knowledge:
         note = {"role": "system", "content": KNOWLEDGE_NOTE.format(knowledge=knowledge)}
