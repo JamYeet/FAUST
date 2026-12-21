@@ -10,12 +10,12 @@ import sounddevice as sd
 import torch
 from silero_vad import load_silero_vad, VADIterator
 
-from audio import SAMPLE_RATE, CHUNK, PRE_ROLL_CHUNKS, MIN_TOTAL_S, audio_q, callback, load_whisper, transcribe
+from audio import SAMPLE_RATE, CHUNK, PRE_ROLL_CHUNKS, MIN_TOTAL_S, audio_q, callback, load_stt, transcribe
 import cloud
 from llm import warm_up, stream_reply as local_stream_reply
 from lookup import lookup
 from speak import load_voice, speak
-from addressee import judge
+from addressee import judge, fix_name
 
 JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
 MAX_WAIT_S = 1.5           # if they stop mid-thought, reply after this long anyway
@@ -76,7 +76,7 @@ def run(state):
     warm_up()
     vad_model = load_silero_vad()
     vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE, min_silence_duration_ms=300)
-    whisper_model = load_whisper()
+    stt_model = load_stt()
     voice = load_voice()
     state.ready.set()
 
@@ -145,7 +145,7 @@ def run(state):
                     continue
 
                 start = time.perf_counter()
-                text = transcribe(whisper_model, clip)
+                text = fix_name(transcribe(stt_model, clip))
                 elapsed = time.perf_counter() - start
 
                 if not text:
