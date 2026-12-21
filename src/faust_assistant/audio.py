@@ -29,6 +29,8 @@ MIN_SPEECH_S = 0.2
 LOGPROB_THRESHOLD = -0.8     # below this, Whisper is guessing (breaths become "Thank you", "You")
 MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S 
 INITIAL_PROMPT = None
+STT_ENGINE = "parakeet"                        # "parakeet" (CPU) or "whisper" (GPU)
+PARAKEET_MODEL = "nemo-parakeet-tdt-0.6b-v2"   # English-only
 MODEL_SIZE = "large-v3-turbo"
 COMPUTE_TYPE = "int8_float16"
 
@@ -39,6 +41,16 @@ audio_q = queue.Queue()
 def callback(indata, frames, time, status):
     audio_q.put(indata[:, 0].copy()) 
 
+def load_stt():
+    if STT_ENGINE == "parakeet":
+        import onnx_asr
+        print(f"Loading Parakeet model: {PARAKEET_MODEL}")
+        model = onnx_asr.load_model(PARAKEET_MODEL)   # runs on the CPU, leaving the GPU for the judge
+        transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))   # warm-up: 1 s of silence
+        return model
+    return load_whisper()
+
+
 def load_whisper():
     print(f"Loading Whisper model: {MODEL_SIZE}")
     model = WhisperModel(MODEL_SIZE, device="cuda", compute_type=COMPUTE_TYPE)
@@ -47,6 +59,9 @@ def load_whisper():
 
 
 def transcribe(model, audio):
+    if STT_ENGINE == "parakeet":
+        return model.recognize(audio, sample_rate=SAMPLE_RATE).strip()
+
     segments, info = model.transcribe(audio, language="en", initial_prompt=INITIAL_PROMPT)
     joined = ""
     for s in segments:
