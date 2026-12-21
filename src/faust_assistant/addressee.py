@@ -1,5 +1,29 @@
+import re
+
 import ollama
 from llm import NUM_CTX
+
+# --- Her name: speech-to-text often mishears "Faust" ---
+SOUNDALIKES = r"(?:fast|faus|foust|fost|feast|frost|felix|felice)"
+AFTER_GREETING = r"(?:fast|first|faus|foust|fost|feast|frost|felix|felice)"   # "first" only after "hey"
+GREETING = r"(?:hey|hi|so|okay|ok|oh|yo|well)"
+
+NAME_FIXES = [
+    # "Hey First?"  "So fast, ..."
+    (re.compile(rf"^({GREETING},?\s+){AFTER_GREETING}(?=[,?.!]|$)", re.I), r"\1Faust"),
+    # "Fast, is it gonna rain?"  "Faus, what is Arknights?"
+    (re.compile(rf"^{SOUNDALIKES}(?=[,?.!]|$)", re.I), "Faust"),
+    # "What do you think, Felix?"
+    (re.compile(rf"(,\s*){SOUNDALIKES}(?=[?.!]?$)", re.I), r"\1Faust"),
+]
+
+
+def fix_name(text):
+    """Rewrite common mishearings of 'Faust' when they sit where you'd address her."""
+    for pattern, replacement in NAME_FIXES:
+        text = pattern.sub(replacement, text)
+    return text
+
 
 JUDGE_MODEL = "llama3.1:8b"   # small and fast; it only says YES or NO
 

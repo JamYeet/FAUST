@@ -4,7 +4,7 @@ import sys
 sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "src", "faust_assistant"))
 
 from llm import split_sentence
-from addressee import format_context
+from addressee import format_context, fix_name
 
 
 # --- split_sentence: cuts the streamed reply into sentences ---
@@ -66,3 +66,18 @@ def test_format_context_labels_speakers():
 
 def test_format_context_empty():
     assert format_context([]) == "(nothing yet)"
+
+
+# --- fix_name: mishearings of her name, only where you'd address her ---
+
+def test_fix_name_fixes_addressing():
+    assert fix_name("Fast, is it gonna rain later?") == "Faust, is it gonna rain later?"
+    assert fix_name("Hey First?") == "Hey Faust?"
+    assert fix_name("What do you think, Felix?") == "What do you think, Faust?"
+    assert fix_name("Faus, what is Arknight?") == "Faust, what is Arknight?"
+
+
+def test_fix_name_leaves_normal_speech():
+    assert fix_name("I'm running fast today") == "I'm running fast today"
+    assert fix_name("Fast forward to the end") == "Fast forward to the end"
+    assert fix_name("First, let me check") == "First, let me check"
