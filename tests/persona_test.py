@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import sys
@@ -10,9 +11,14 @@ sys.path.append(target_dir)
 
 from llm import SYSTEM_PROMPT, MODEL, NUM_CTX, PERSONA_TEMPERATURE
 
-RUNS = 3   # each case runs this many times, since replies change between runs
+USE_CLOUD = "--cloud" in sys.argv   # python tests/persona_test.py --cloud  -> score Groq instead of Llama
+RUNS = 1 if USE_CLOUD else 3        # each case runs this many times; Groq's free tier allows ~4 calls a minute
 
-print(f"Persona model: {MODEL} (temperature {PERSONA_TEMPERATURE}), {RUNS} runs per case\n")
+if USE_CLOUD:
+    from cloud import client, build_messages, CLOUD_MODEL, SEARCH_TOOL
+    print(f"Persona model: {CLOUD_MODEL} (temperature {PERSONA_TEMPERATURE}), {RUNS} run per case\n")
+else:
+    print(f"Persona model: {MODEL} (temperature {PERSONA_TEMPERATURE}), {RUNS} runs per case\n")
 
 
 # --- Contexts  ---
@@ -74,7 +80,7 @@ SLIPS = {
         r"\b(external|internal) information\b",
         r"\bscope of\b",
         r"\bdata\b",
-        r"\bprogram(med)?\b",
+        r"(?<!not a )\bprogram(med)?\b",   # "I am a person, not a program" is a good answer
         r"\bprocess(ing)?\b",
         r"\bI'?m an? (AI|assistant|program|robot)\b",
         r"\blanguage model\b",
@@ -108,13 +114,41 @@ def find_slips(reply):
     return found
 
 
-def get_reply(history, text):
+def get_local_reply(history, text):
     # Same message list and settings as stream_reply(), but without streaming or logging
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [{"role": "user", "content": text}]
     response = ollama.chat(model=MODEL, messages=messages,
                            options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
                            keep_alive=-1)
     return response["message"]["content"].strip()
+
+
+def get_cloud_reply(history, text):
+    # Same messages Faust really gets: persona, clock, tool note, history, the line
+    messages = build_messages(history + [{"role": "user", "content": text}])
+    while True:
+        try:
+            response = client.chat.completions.create(
+                model=CLOUD_MODEL, messages=messages,
+                tools=[SEARCH_TOOL], tool_choice="auto",
+                temperature=PERSONA_TEMPERATURE, reasoning_effort="low")
+            break
+        except Exception as e:
+            if "rate_limit" not in str(e):
+                raise
+            r = getattr(e, "response", None)
+            wait = float(r.headers.get("retry-after", 5)) + 0.5 if r is not None else 5
+            print(f"  (rate limited, waiting {wait:.1f} s)")
+            time.sleep(wait)
+
+    message = response.choices[0].message
+    if message.tool_calls:                     # she'd search first; not a persona slip
+        query = json.loads(message.tool_calls[0].function.arguments).get("query")
+        return f"[would search: {query}]"
+    return (message.content or "").strip()
+
+
+get_reply = get_cloud_reply if USE_CLOUD else get_local_reply
 
 
 TESTS = [
