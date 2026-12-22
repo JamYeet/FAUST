@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMenu, QSlider
                                QSystemTrayIcon, QWidget, QWidgetAction)
 
 import assistant
+from config import check_ollama
+from settings_window import SettingsWindow
 from state import FaustState
 
 STATUS = {   # status: (icon colour, tooltip)
@@ -16,7 +18,7 @@ STATUS = {   # status: (icon colour, tooltip)
     "listening": ("#4caf50", "FAUST: listening"),
     "muted":     ("#f0a030", "FAUST: muted (listening, not speaking)"),
     "deafened":  ("#555555", "FAUST: deafened (not listening)"),
-    "error":     ("#d9534f", "FAUST: couldn't start - is Ollama running?"),
+    "error":     ("#d9534f", "FAUST: couldn't start - check Settings, then restart FAUST"),
 }
 
 
@@ -49,6 +51,11 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)     # a tray app has no window to close
     state = FaustState()
+
+    # --- if Ollama or the model is missing, open setup before starting FAUST ---
+    running, has_model = check_ollama()
+    if not (running and has_model):
+        SettingsWindow().exec()
 
     # --- FAUST runs on a background thread ---
     def run_assistant():
@@ -92,6 +99,9 @@ def main():
         tray.hide()
         app.quit()
 
+    settings_action = QAction("Settings...")
+    settings_action.triggered.connect(lambda: SettingsWindow().exec())
+
     quit_action = QAction("Quit")
     quit_action.triggered.connect(quit_app)
 
@@ -99,6 +109,7 @@ def main():
     menu.addAction(mute_action)
     menu.addAction(volume_action)
     menu.addSeparator()
+    menu.addAction(settings_action)
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
     tray.show()

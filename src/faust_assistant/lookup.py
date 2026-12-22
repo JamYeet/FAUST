@@ -3,17 +3,24 @@ import os
 from datetime import datetime
 
 import ollama
-from dotenv import load_dotenv
 from tavily import TavilyClient
 
 import time
 
 from llm import MODEL, NUM_CTX
 from addressee import format_context
+from config import load_settings
 
-load_dotenv()                                   # reads TAVILY_API_KEY from .env
-API_KEY = os.getenv("TAVILY_API_KEY")
-client = TavilyClient(api_key=API_KEY) if API_KEY else None
+client = None
+
+
+def set_api_key(key):
+    """Swap the Tavily key while FAUST runs. A blank key means no web search."""
+    global client
+    client = TavilyClient(api_key=key) if key else None
+
+
+set_api_key(load_settings()["TAVILY_API_KEY"])
 
 LOCATION = "Sydney, Australia"
 MAX_RESULTS = 3          # how many search results to keep

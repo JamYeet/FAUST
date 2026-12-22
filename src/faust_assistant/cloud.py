@@ -5,15 +5,22 @@ import os
 import time
 from datetime import datetime
 
-from dotenv import load_dotenv
 from groq import Groq
 
 from llm import SYSTEM_PROMPT, KNOWLEDGE_NOTE, PERSONA_TEMPERATURE, split_sentence, clock_note
 from lookup import LOCATION, search
+from config import load_settings
 
-load_dotenv()                                   # reads GROQ_API_KEY from .env
-API_KEY = os.getenv("GROQ_API_KEY")
-client = Groq(api_key=API_KEY, timeout=5, max_retries=0) if API_KEY else None   # fail fast so the local fallback takes over
+client = None
+
+
+def set_api_key(key):
+    """Swap the Groq key while FAUST runs. A blank key means local-only: the fallback takes over."""
+    global client
+    client = Groq(api_key=key, timeout=5, max_retries=0) if key else None   # fail fast so the local fallback takes over
+
+
+set_api_key(load_settings()["GROQ_API_KEY"])
 
 CLOUD_MODEL = "openai/gpt-oss-120b"
 
