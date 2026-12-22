@@ -3,13 +3,14 @@ import sys
 import threading
 
 import sounddevice as sd
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMenu, QSlider,
                                QSystemTrayIcon, QWidget, QWidgetAction)
 
 import assistant
 from config import check_ollama
+from orb import Orb
 from settings_window import SettingsWindow
 from state import FaustState
 
@@ -97,7 +98,23 @@ def main():
         state.stop.set()
         sd.stop()          # cut off her voice straight away
         tray.hide()
+        orb.hide()
         app.quit()
+
+    # the floating orb shares this menu (right-click it); "Show orb" toggles it
+    orb = Orb(state, menu)
+    prefs = QSettings("FAUST", "FAUST")
+    show_orb = prefs.value("show_orb", True, type=bool)
+    orb_action = QAction("Show orb")
+    orb_action.setCheckable(True)
+    orb_action.setChecked(show_orb)
+
+    def toggle_orb(on):
+        orb.setVisible(on)
+        prefs.setValue("show_orb", on)
+
+    orb_action.toggled.connect(toggle_orb)
+    orb.setVisible(show_orb)
 
     settings_action = QAction("Settings...")
     settings_action.triggered.connect(lambda: SettingsWindow().exec())
@@ -109,6 +126,7 @@ def main():
     menu.addAction(mute_action)
     menu.addAction(volume_action)
     menu.addSeparator()
+    menu.addAction(orb_action)
     menu.addAction(settings_action)
     menu.addAction(quit_action)
     tray.setContextMenu(menu)

@@ -53,14 +53,22 @@ def reply_sentences(history, transcript, text):
 def respond(voice, history, transcript, text, state):
     t = time.perf_counter()
     sentences = []
-    for sentence in reply_sentences(history, transcript, text):
-        if state.stop.is_set():
-            break                              # Quit was pressed mid-reply
-        if not sentences:
-            print(f"  [first sentence {time.perf_counter() - t:.2f} s]")
-        print(f"FAUST: {sentence}")
-        speak(voice, sentence, state.volume)
-        sentences.append(sentence)
+    state.interrupt.clear()
+    state.speaking.set()
+    try:
+        for sentence in reply_sentences(history, transcript, text):
+            if state.stop.is_set() or state.interrupt.is_set():
+                break                          # Quit pressed, or the orb was clicked mid-reply
+            if not sentences:
+                print(f"  [first sentence {time.perf_counter() - t:.2f} s]")
+            print(f"FAUST: {sentence}")
+            speak(voice, sentence, state.volume, state)
+            sentences.append(sentence)
+    finally:
+        state.speaking.clear()
+    if state.interrupt.is_set():
+        print("  [interrupted]")
+        state.interrupt.clear()
 
     reply = " ".join(sentences)
     transcript.append({"time": time.time(), "speaker": "faust", "text": reply, "addressed": None})
@@ -163,7 +171,12 @@ def run(state):
                     seconds_since_reply = time.time() - last_reply_time
 
                 t = time.perf_counter()
-                decision = judge(text, transcript[-JUDGE_CONTEXT_LINES:], seconds_since_reply)
+                if time.time() < state.listen_until:      # the orb was clicked: this line is for her
+                    state.listen_until = 0.0
+                    decision = "YES"
+                    print("  [orb: talking to Faust]")
+                else:
+                    decision = judge(text, transcript[-JUDGE_CONTEXT_LINES:], seconds_since_reply)
                 judge_time = time.perf_counter() - t
 
                 if decision == "WAIT" and waits < MAX_WAITS:

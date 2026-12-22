@@ -1,5 +1,6 @@
 import os
 import random
+import time
 import numpy as np
 import sounddevice as sd
 from piper import PiperVoice
@@ -23,7 +24,7 @@ def synthesize_piece(voice, text):
     return np.concatenate(chunks)
 
 
-def speak(voice, text, volume=VOLUME):
+def speak(voice, text, volume=VOLUME, state=None):
     text = text.replace("Faust", "Fowst")
     text = text.replace("…", "...")
 
@@ -48,8 +49,14 @@ def speak(voice, text, volume=VOLUME):
 
     audio = np.concatenate(audio_parts) * volume
 
-    sd.play(audio, sample_rate)
-    sd.wait()
+    if state is not None:
+        state.speech = (audio, sample_rate, time.perf_counter())   # the orb pulses from this
+    try:
+        sd.play(audio, sample_rate)
+        sd.wait()
+    finally:
+        if state is not None:
+            state.speech = None
 
 
 if __name__ == "__main__":
