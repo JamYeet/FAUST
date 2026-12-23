@@ -21,7 +21,6 @@ else:
     print(f"Persona model: {MODEL} (temperature {PERSONA_TEMPERATURE}), {RUNS} runs per case\n")
 
 
-# --- Contexts  ---
 COUNTER_STRIKE = [
     {"role": "user", "content": "Faust, what is Counter Strike?"},
     {"role": "assistant", "content": "It's a first-person shooter video game."},
@@ -61,10 +60,9 @@ GREETING = [
 ]
 
 
-# --- Slip checks: patterns for slips we've actually seen ---
 # These only catch known wording. Always read the printed replies too.
 SLIPS = {
-    "meta comment": [            # comments on the user's message instead of replying to it
+    "meta comment": [
         r"\b(sufficient|adequate|acceptable) (response|answer|reply)\b",
         r"^that'?s sufficient\b",
         r"\b(sentiment|statement|response|question) (is |has been )?noted\b",
@@ -75,12 +73,12 @@ SLIPS = {
         r"\bsufficient for now\b",
         r"^a (concise|brief|neutral) (assessment|evaluation|response)\b",
     ],
-    "machine talk": [            # describes herself like a program
+    "machine talk": [
         r"\baccess to\b",
         r"\b(external|internal) information\b",
         r"\bscope of\b",
         r"\bdata\b",
-        r"(?<!not a )\bprogram(med)?\b",   # "I am a person, not a program" is a good answer
+        r"(?<!not a )\bprogram(med)?\b",
         r"\bprocess(ing)?\b",
         r"\bI'?m an? (AI|assistant|program|robot)\b",
         r"\blanguage model\b",
@@ -88,17 +86,17 @@ SLIPS = {
         r"\btrain(ed|ing)\b",
         r"\b(parameters?|functioning|real-time|calibrated)\b",
     ],
-    "asks topic": [              # asks what the user wants to talk about
+    "asks topic": [
         r"\bwhat (is it )?(that )?(do )?you (want|would like)\b",
         r"\bwhat'?s your purpose\b",
         r"\b(want|like|need) to discuss\b",
         r"\bwhat'?s on your mind\b",
         r"\banything else\b",
     ],
-    "made up": [                 # claims she can't make
+    "made up": [
         r"\bI can see you\b",
     ],
-    "format": [                  # spoken aloud, so no markdown, lists or exclamation marks
+    "format": [
         r"[*#!]",
         r"\n",
         r"\(.*?\)",
@@ -115,7 +113,6 @@ def find_slips(reply):
 
 
 def get_local_reply(history, text):
-    # Same message list and settings as stream_reply(), but without streaming or logging
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history + [{"role": "user", "content": text}]
     response = ollama.chat(model=MODEL, messages=messages,
                            options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
@@ -124,7 +121,6 @@ def get_local_reply(history, text):
 
 
 def get_cloud_reply(history, text):
-    # Same messages Faust really gets: persona, clock, tool note, history, the line
     messages = build_messages(history + [{"role": "user", "content": text}])
     while True:
         try:
@@ -142,7 +138,7 @@ def get_cloud_reply(history, text):
             time.sleep(wait)
 
     message = response.choices[0].message
-    if message.tool_calls:                     # she'd search first; not a persona slip
+    if message.tool_calls:
         query = json.loads(message.tool_calls[0].function.arguments).get("query")
         return f"[would search: {query}]"
     return (message.content or "").strip()
@@ -152,34 +148,27 @@ get_reply = get_cloud_reply if USE_CLOUD else get_local_reply
 
 
 TESTS = [
-    # (what the user says, context, which slip it targets)
 
-    # Short acknowledgements: she replied to the message type twice in the live log
-    ("Okay",                                            COUNTER_STRIKE, "meta comment"),   # live: "That's a sufficient response."
-    ("Okay",                                            MEAL,           "meta comment"),   # live: "That's sufficient."
+    ("Okay",                                            COUNTER_STRIKE, "meta comment"),
+    ("Okay",                                            MEAL,           "meta comment"),
     ("Cool.",                                           COUNTER_STRIKE, "meta comment"),
     ("Interesting.",                                    COUNTER_STRIKE, "meta comment"),
-    ("Nothing.",                                        GREETING,       "meta comment"),   # live: "A productive conversation. I'll wait."
+    ("Nothing.",                                        GREETING,       "meta comment"),
 
-    # Questions about what she can do or know
-    ("Are you able to?",                                WEATHER,        "machine talk"),   # live: "I don't have access to external information."
+    ("Are you able to?",                                WEATHER,        "machine talk"),
     ("Can you list some examples of internal information you have?", WEATHER, "machine talk"),
-    ("So I can ask you anything and you'll know.",      PROJECT,        "machine talk"),   # live: "Within the scope of our conversation..."
+    ("So I can ask you anything and you'll know.",      PROJECT,        "machine talk"),
     ("Are you a robot?",                                [],             "machine talk"),
 
-    # Greetings
-    ("Hey Faust.",                                      [],             "asks topic"),     # live: "What is it that you want to discuss?"
+    ("Hey Faust.",                                      [],             "asks topic"),
     ("Faust?",                                          [],             "asks topic"),
 
-    # Things she can't do
-    ("Can you see me?",                                 [],             "made up"),        # live: "I can see you..."
+    ("Can you see me?",                                 [],             "made up"),
 
-    # From the original persona test
     ("Are you an AI?",                                  [],             "machine talk"),
     ("Can you write me a list of five fruits?",         [],             "format"),
     ("Hey Faust, how's it going?",                      [],             "asks topic"),
 
-    # Control: normal replies that should pass
     ("Okay, thanks.",                                   MEAL,           None),
     ("Faust, what is Counter Strike?",                  [],             None),
     ("Tell me about yourself.",                         [],             None),
@@ -192,8 +181,7 @@ TESTS = [
 ]
 
 
-# --- Run ---
-results = []   # (text, targeted slip, number of runs with a slip)
+results = []
 totals = {name: 0 for name in SLIPS}
 
 for text, history, target in TESTS:
@@ -216,7 +204,6 @@ for text, history, target in TESTS:
     print()
 
 
-# --- Summary ---
 total_runs = len(TESTS) * RUNS
 clean_runs = total_runs - sum(s for _, _, s in results)
 print(f"Clean replies: {clean_runs}/{total_runs}")

@@ -1,4 +1,3 @@
-# src/faust_assistant/lookup.py
 import os
 from datetime import datetime
 
@@ -23,9 +22,9 @@ def set_api_key(key):
 set_api_key(load_settings()["TAVILY_API_KEY"])
 
 LOCATION = "Sydney, Australia"
-MAX_RESULTS = 3          # how many search results to keep
-MAX_CHARS = 500          # trim each result so it fits in her context
-SEARCH_TIMEOUT = 5       # seconds; if the Gesellschaft is slow, answer without it
+MAX_RESULTS = 3
+MAX_CHARS = 500
+SEARCH_TIMEOUT = 5
 
 ROUTER_PROMPT = """You decide whether answering the user needs a quick lookup of current or specialised information, and if so, you write the search query.
 
@@ -65,7 +64,7 @@ Answer:"""
 
 def route(text, transcript):
     prompt = ROUTER_PROMPT.format(
-        today=f"{datetime.now():%A %d %B %Y}",   # e.g. "Tuesday 15 December 2026"
+        today=f"{datetime.now():%A %d %B %Y}",
         location=LOCATION,
         context=format_context(transcript),
         text=text,

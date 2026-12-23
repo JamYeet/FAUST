@@ -20,17 +20,16 @@ import math
 
 from faster_whisper import WhisperModel
 
-# Constants
-SAMPLE_RATE = 16000   # Silero VAD expects 16 kHz audio
+SAMPLE_RATE = 16000
 CHUNK = 512           # Silero needs exactly 512 samples per chunk (~32 ms)
 PRE_ROLL_MS = 300
-PRE_ROLL_CHUNKS = math.ceil(PRE_ROLL_MS / (CHUNK / SAMPLE_RATE * 1000)) # 10
+PRE_ROLL_CHUNKS = math.ceil(PRE_ROLL_MS / (CHUNK / SAMPLE_RATE * 1000))
 MIN_SPEECH_S = 0.2
 LOGPROB_THRESHOLD = -0.8     # below this, Whisper is guessing (breaths become "Thank you", "You")
 MIN_TOTAL_S = PRE_ROLL_CHUNKS * CHUNK / SAMPLE_RATE + MIN_SPEECH_S 
 INITIAL_PROMPT = None
-STT_ENGINE = "parakeet"                        # "parakeet" (CPU) or "whisper" (GPU)
-PARAKEET_MODEL = "nemo-parakeet-tdt-0.6b-v2"   # English-only
+STT_ENGINE = "parakeet"
+PARAKEET_MODEL = "nemo-parakeet-tdt-0.6b-v2"
 MODEL_SIZE = "large-v3-turbo"
 COMPUTE_TYPE = "int8_float16"
 
@@ -46,7 +45,7 @@ def load_stt():
         import onnx_asr
         print(f"Loading Parakeet model: {PARAKEET_MODEL}")
         model = onnx_asr.load_model(PARAKEET_MODEL)   # runs on the CPU, leaving the GPU for the judge
-        transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))   # warm-up: 1 s of silence
+        transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))
         return model
     return load_whisper()
 
@@ -54,7 +53,7 @@ def load_stt():
 def load_whisper():
     print(f"Loading Whisper model: {MODEL_SIZE}")
     model = WhisperModel(MODEL_SIZE, device="cuda", compute_type=COMPUTE_TYPE)
-    transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))   # warm-up: 1 s of silence
+    transcribe(model, np.zeros(SAMPLE_RATE, dtype=np.float32))
     return model
 
 

@@ -1,4 +1,3 @@
-# src/faust_assistant/app.py  -- the entry point: tray icon + FAUST in the background
 import sys
 import threading
 
@@ -14,7 +13,7 @@ from orb import Orb
 from settings_window import SettingsWindow
 from state import FaustState
 
-STATUS = {   # status: (icon colour, tooltip)
+STATUS = {
     "loading":   ("#9e9e9e", "FAUST: loading..."),
     "listening": ("#4caf50", "FAUST: listening"),
     "muted":     ("#f0a030", "FAUST: muted (listening, not speaking)"),
@@ -50,15 +49,13 @@ def current_status(state):
 
 def main():
     app = QApplication(sys.argv)
-    app.setQuitOnLastWindowClosed(False)     # a tray app has no window to close
+    app.setQuitOnLastWindowClosed(False)
     state = FaustState()
 
-    # --- if Ollama or the model is missing, open setup before starting FAUST ---
     running, has_model = check_ollama()
     if not (running and has_model):
         SettingsWindow().exec()
 
-    # --- FAUST runs on a background thread ---
     def run_assistant():
         try:
             assistant.run(state)
@@ -68,7 +65,6 @@ def main():
 
     threading.Thread(target=run_assistant, daemon=True).start()   # daemon: can't keep the app alive
 
-    # --- tray icon and menu ---
     icons = {name: make_icon(colour) for name, (colour, _) in STATUS.items()}
     tray = QSystemTrayIcon(icons["loading"])
     menu = QMenu()
@@ -81,7 +77,6 @@ def main():
     mute_action.setCheckable(True)
     mute_action.toggled.connect(lambda on: state.muted.set() if on else state.muted.clear())
 
-    # voice volume slider, shown inside the menu
     volume_widget = QWidget()
     layout = QHBoxLayout(volume_widget)
     layout.setContentsMargins(12, 4, 12, 4)
@@ -96,12 +91,11 @@ def main():
 
     def quit_app():
         state.stop.set()
-        sd.stop()          # cut off her voice straight away
+        sd.stop()
         tray.hide()
         orb.hide()
         app.quit()
 
-    # the floating orb shares this menu (right-click it); "Show orb" toggles it
     orb = Orb(state, menu)
     prefs = QSettings("FAUST", "FAUST")
     show_orb = prefs.value("show_orb", True, type=bool)

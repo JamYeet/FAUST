@@ -1,7 +1,7 @@
-# src/faust_assistant/assistant.py
 import audio   # first: sets up the NVIDIA DLL paths before torch / Whisper load
 
 import queue
+import threading
 import time
 from collections import deque
 
@@ -15,12 +15,15 @@ import cloud
 from llm import warm_up, stream_reply as local_stream_reply
 from lookup import lookup
 from speak import load_voice, speak
-from addressee import judge, fix_name
+from addressee import judge_with_confidence, fix_name, log_judgement
+from user_profile import profile_note, update_profile
 
-JUDGE_CONTEXT_LINES = 10   # how many recent transcript lines the judge sees
-MAX_WAIT_S = 1.5           # if they stop mid-thought, reply after this long anyway
-MAX_WAITS = 3              # stop waiting after this many WAITs in a row
-CLOUD_COOLDOWN_S = 60      # after a Groq rate limit, stay local this long if Groq doesn't say
+JUDGE_CONTEXT_LINES = 10
+MAX_WAIT_S = 1.5
+MAX_WAITS = 3
+CLOUD_COOLDOWN_S = 60
+
+PROFILE_AFTER_S = 30       # quiet this long, then learn from what was said to her
 
 cloud_off_until = 0
 
@@ -37,17 +40,17 @@ def reply_sentences(history, transcript, text):
             return
         except Exception as e:
             if "rate_limit" in str(e):
-                response = getattr(e, "response", None)   # Groq says how long to wait
+                response = getattr(e, "response", None)
                 wait = float(response.headers.get("retry-after", CLOUD_COOLDOWN_S)) if response is not None else CLOUD_COOLDOWN_S
                 cloud_off_until = time.time() + wait
             print(f"  [cloud unavailable: {type(e).__name__}, using local]")
-            if spoken:                       # failed mid-reply: keep what she said
+            if spoken:
                 history.append({"role": "assistant", "content": " ".join(spoken)})
                 return
             history.pop()                    # cloud already added the user line
 
     knowledge = lookup(text, transcript[-(JUDGE_CONTEXT_LINES + 1):-1])
-    yield from local_stream_reply(history, text, knowledge)
+    yield from local_stream_reply(history, text, knowledge, profile_note())
 
 
 def respond(voice, history, transcript, text, state):
@@ -58,7 +61,7 @@ def respond(voice, history, transcript, text, state):
     try:
         for sentence in reply_sentences(history, transcript, text):
             if state.stop.is_set() or state.interrupt.is_set():
-                break                          # Quit pressed, or the orb was clicked mid-reply
+                break
             if not sentences:
                 print(f"  [first sentence {time.perf_counter() - t:.2f} s]")
             print(f"FAUST: {sentence}")
@@ -68,16 +71,24 @@ def respond(voice, history, transcript, text, state):
         state.speaking.clear()
     if state.interrupt.is_set():
         print("  [interrupted]")
+        log_judgement(text, [], None, "INTERRUPTED", "interrupted")
         state.interrupt.clear()
 
     reply = " ".join(sentences)
     transcript.append({"time": time.time(), "speaker": "faust", "text": reply, "addressed": None})
-    return time.time()          # becomes the new last_reply_time
+    return time.time()
 
 
 def overheard(history, text, reason):
     print(f"({reason})")
     history.append({"role": "user", "content": f"(Overheard, not said to Faust) {text}"})
+
+
+def learn(lines):
+    try:
+        update_profile(lines)
+    except Exception as e:
+        print(f"  [profile not updated: {type(e).__name__}]")
 
 
 def run(state):
@@ -95,21 +106,29 @@ def run(state):
     history = []            # only what she should see: what's said to her, overheard lines, her replies
     transcript = []         # everything heard and said (the judge sees the last few lines)
     last_reply_time = None
-    pending_text = None     # unfinished sentence she's waiting on
-    pending_since = None    # when she started waiting
+    pending_text = None
+    pending_since = None
     waits = 0
+    unlearned = []          # lines said to her that the profile hasn't seen yet
+    learner = None
 
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                         blocksize=CHUNK, callback=callback):
         print("Listening...")
 
         while not state.stop.is_set():
+            if (unlearned and not speaking and not pending_text
+                    and time.time() - unlearned[-1][0] > PROFILE_AFTER_S
+                    and not (learner and learner.is_alive())):
+                learner = threading.Thread(target=learn, args=([line for _, line in unlearned],), daemon=True)
+                learner.start()
+                unlearned = []
+
             try:
-                chunk = audio_q.get(timeout=0.1)   # wake up regularly so Quit is noticed
+                chunk = audio_q.get(timeout=0.1)
             except queue.Empty:
                 continue
 
-            # Deafened: throw the audio away and forget any half-heard sentence
             if state.deafened.is_set():
                 if speaking or pending_text or pre_roll:
                     vad.reset_states()
@@ -119,7 +138,7 @@ def run(state):
 
             result = vad(torch.from_numpy(chunk))
 
-            if result and 'start' in result:  # On start
+            if result and 'start' in result:
                 speaking = True
                 chunks = list(pre_roll)
                 print("Speech started")
@@ -129,19 +148,19 @@ def run(state):
             else:
                 pre_roll.append(chunk)
 
-            # They trailed off mid-sentence and stopped: reply to what we have
             if pending_text and not speaking and time.time() - pending_since > MAX_WAIT_S:
                 text = pending_text
                 pending_text, waits = None, 0
                 transcript.append({"time": time.time(), "speaker": "user",
                                    "text": text, "addressed": True})
+                unlearned.append((time.time(), text))
                 if state.muted.is_set():
                     overheard(history, text, "muted")
                 else:
                     print("(they stopped, replying)")
                     last_reply_time = respond(voice, history, transcript, text, state)
 
-            if result and 'end' in result:  # On end
+            if result and 'end' in result:
                 speaking = False
                 pre_roll.clear()
 
@@ -171,34 +190,39 @@ def run(state):
                     seconds_since_reply = time.time() - last_reply_time
 
                 t = time.perf_counter()
-                if time.time() < state.listen_until:      # the orb was clicked: this line is for her
+                context = transcript[-JUDGE_CONTEXT_LINES:]
+                if time.time() < state.listen_until:
                     state.listen_until = 0.0
-                    decision = "YES"
+                    decision, source, confidence = "YES", "orb", 1.0
                     print("  [orb: talking to Faust]")
                 else:
-                    decision = judge(text, transcript[-JUDGE_CONTEXT_LINES:], seconds_since_reply)
+                    decision, confidence = judge_with_confidence(text, context, seconds_since_reply)
+                    source = "judge"
                 judge_time = time.perf_counter() - t
+                log_judgement(text, context, seconds_since_reply, decision, source, confidence)
 
                 if decision == "WAIT" and waits < MAX_WAITS:
                     pending_text, pending_since = text, time.time()
                     waits += 1
-                    print(f"(waiting for more...) [judge {judge_time:.2f} s]")
+                    print(f"(waiting for more...) [judge {judge_time:.2f} s, {confidence:.0%}]")
                     continue
 
                 pending_text, waits = None, 0
                 addressed = decision != "NO"      # a WAIT at the limit counts as YES
                 transcript.append({"time": time.time(), "speaker": "user",
                                    "text": text, "addressed": addressed})
+                if addressed:
+                    unlearned.append((time.time(), text))
 
                 if addressed and not state.muted.is_set():
-                    print(f"  [judge {judge_time:.2f} s]")
+                    print(f"  [judge {judge_time:.2f} s, {confidence:.0%}]")
                     last_reply_time = respond(voice, history, transcript, text, state)
                 elif addressed:
-                    overheard(history, text, f"muted, not replying [judge {judge_time:.2f} s]")
+                    overheard(history, text, f"muted, not replying [judge {judge_time:.2f} s, {confidence:.0%}]")
                 else:
-                    overheard(history, text, f"not for Faust [judge {judge_time:.2f} s]")
+                    overheard(history, text, f"not for Faust [judge {judge_time:.2f} s, {confidence:.0%}]")
 
 
 if __name__ == "__main__":
     from state import FaustState
-    run(FaustState())      # run without the tray, like before (Ctrl+C to stop)
+    run(FaustState())

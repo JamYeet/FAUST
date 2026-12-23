@@ -1,4 +1,3 @@
-# src/faust_assistant/llm.py
 import ollama
 import sys
 import json
@@ -7,7 +6,7 @@ from datetime import datetime
 
 
 MODEL = "llama3.1:8b"
-NUM_CTX = 8192   # how many tokens she can see at once (prompt + conversation)
+NUM_CTX = 8192
 
 PERSONA_TEMPERATURE = 0.5
 
@@ -30,6 +29,9 @@ def log_reply(messages, text, reply):
 
 KNOWLEDGE_NOTE = """Faust knows the following. Treat it as her own knowledge and answer as if she simply knows it. If none of it actually answers the question, she says she doesn't know rather than guessing.
 {knowledge}"""
+
+PROFILE_NOTE = """Faust already knows these things about the user from earlier conversations. Treat them as her own memory. She only brings one up when it matters to what they are saying.
+{profile}"""
 
 SYSTEM_PROMPT = """You are Faust. You talk with the user by voice.
 
@@ -89,22 +91,16 @@ Faust: Efficient. Fewer people outside, fewer interruptions. Faust approves.
 """
 
 def generate_reply(history, text):
-    # 1. add what the user said to the conversation
     history.append({"role": "user", "content": text})
 
-    # 2. build the full message list: personality first, then the conversation
     messages = [{"role": "system", "content": SYSTEM_PROMPT}] + history
 
-    # 3. send it to Llama
     response = ollama.chat(model=MODEL, messages=messages, options={"temperature": 0.5, "num_ctx": NUM_CTX}, keep_alive=-1)
 
-    # 4. pull the reply text out of the response
     reply = response["message"]["content"]
 
-    # 5. remember her reply too, so the next turn has the full conversation
     history.append({"role": "assistant", "content": reply})
 
-    # 6. give the reply back to the caller
     return reply
 
 SENTENCE_ENDS = ".?!"
@@ -127,11 +123,14 @@ def clock_note():
     return CLOCK_NOTE.format(now=f"{datetime.now():%I:%M %p on %A %d %B %Y}")
 
 
-def stream_reply(history, text, knowledge=None):
+def stream_reply(history, text, knowledge=None, profile=None):
     """Like generate_reply, but yields Faust's reply one sentence at a time."""
     history.append({"role": "user", "content": text})
-    messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n\n" + clock_note()}] + history
-    
+    system = SYSTEM_PROMPT + "\n\n" + clock_note()
+    if profile:
+        system += "\n\n" + PROFILE_NOTE.format(profile=profile)
+    messages = [{"role": "system", "content": system}] + history
+
     if knowledge:
         note = {"role": "system", "content": KNOWLEDGE_NOTE.format(knowledge=knowledge)}
         messages = messages[:-1] + [note] + messages[-1:]
@@ -145,7 +144,7 @@ def stream_reply(history, text, knowledge=None):
         full_reply += piece
         buffer += piece
 
-        while True:                            # a chunk might complete more than one sentence
+        while True:
             sentence, buffer = split_sentence(buffer)
             if sentence is None:
                 break

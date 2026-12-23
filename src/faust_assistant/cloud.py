@@ -1,5 +1,3 @@
-# src/faust_assistant/cloud.py
-# Everything that talks to Groq: Faust's replies, with web_search tool calling.
 import json
 import os
 import time
@@ -7,9 +5,10 @@ from datetime import datetime
 
 from groq import Groq
 
-from llm import SYSTEM_PROMPT, KNOWLEDGE_NOTE, PERSONA_TEMPERATURE, split_sentence, clock_note
+from llm import SYSTEM_PROMPT, KNOWLEDGE_NOTE, PROFILE_NOTE, PERSONA_TEMPERATURE, split_sentence, clock_note
 from lookup import LOCATION, search
 from config import load_settings
+from user_profile import profile_note
 
 client = None
 
@@ -24,7 +23,6 @@ set_api_key(load_settings()["GROQ_API_KEY"])
 
 CLOUD_MODEL = "openai/gpt-oss-120b"
 
-# The tool as the model sees it: a name, what it's for, and its one argument.
 SEARCH_TOOL = {
     "type": "function",
     "function": {
@@ -59,10 +57,12 @@ def check_client():
         raise RuntimeError("GROQ_API_KEY is missing from .env")
 
 
-def build_messages(history, knowledge=None):
+def build_messages(history, knowledge=None, profile=None):
     """Persona + tool note first, then the conversation. Knowledge goes just before the latest line."""
     system = SYSTEM_PROMPT + "\n\n" + TOOL_NOTE.format(
         clock=clock_note(), location=LOCATION)
+    if profile:
+        system += "\n\n" + PROFILE_NOTE.format(profile=profile)
     messages = [{"role": "system", "content": system}] + history
     if knowledge:
         note = {"role": "system", "content": KNOWLEDGE_NOTE.format(knowledge=knowledge)}
@@ -83,13 +83,13 @@ def stream_groq(messages, use_tool):
         if not chunk.choices:
             continue
         delta = chunk.choices[0].delta
-        if delta.tool_calls:                      # the model chose to search
+        if delta.tool_calls:
             called = True
             args += delta.tool_calls[0].function.arguments or ""
             continue
         if delta.content:
             buffer += delta.content
-            while True:                           # a chunk might finish more than one sentence
+            while True:
                 sentence, buffer = split_sentence(buffer)
                 if sentence is None:
                     break
@@ -106,19 +106,20 @@ def stream_reply(history, text):
     """Faust's reply, one sentence at a time. Searches first if Groq asks to."""
     history.append({"role": "user", "content": text})
     sentences, query = [], None
+    profile = profile_note()
 
-    for kind, value in stream_groq(build_messages(history), use_tool=True):
+    for kind, value in stream_groq(build_messages(history, profile=profile), use_tool=True):
         if kind == "tool":
             query = value
             break
         sentences.append(value)
         yield value
 
-    if query:                                    # second call, with the search results
+    if query:
         t = time.perf_counter()
         knowledge = search(query)
         print(f"  [lookup: {query} ({time.perf_counter() - t:.2f} s)]")
-        for _, sentence in stream_groq(build_messages(history, knowledge), use_tool=False):
+        for _, sentence in stream_groq(build_messages(history, knowledge, profile), use_tool=False):
             sentences.append(sentence)
             yield sentence
 

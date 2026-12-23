@@ -1,5 +1,3 @@
-# src/faust_assistant/settings_window.py
-# One window for both first-run setup and the tray's Settings: API keys and the Ollama check.
 import threading
 
 import ollama
@@ -33,7 +31,6 @@ class SettingsWindow(QDialog):
                        "fully local, and without Tavily she can't search the web.")
         intro.setWordWrap(True)
 
-        # --- API keys (hidden as you type) ---
         self.groq_box = QLineEdit(settings["GROQ_API_KEY"])
         self.groq_box.setEchoMode(QLineEdit.Password)
         self.groq_box.setPlaceholderText("Optional: leave blank to run fully local")
@@ -48,7 +45,6 @@ class SettingsWindow(QDialog):
         self.tavily_box.setEchoMode(QLineEdit.Password)
         self.tavily_box.setPlaceholderText("Optional: needed for web search")
 
-        # --- Ollama status ---
         self.ollama_label = QLabel()
         self.ollama_label.setTextFormat(Qt.RichText)
         self.ollama_label.setOpenExternalLinks(True)
@@ -78,14 +74,12 @@ class SettingsWindow(QDialog):
         layout.addLayout(form)
         layout.addWidget(buttons)
 
-        # the model download runs on a thread; this timer shows its progress on the main thread
         self.pull_status = None
         self.pull_timer = QTimer(self)
         self.pull_timer.timeout.connect(self.show_pull_status)
 
         self.refresh_ollama_status()
 
-    # --- Ollama ---
     def refresh_ollama_status(self):
         running, has_model = check_ollama()
         if not running:
@@ -130,10 +124,9 @@ class SettingsWindow(QDialog):
         elif status:
             self.ollama_label.setText(status)
 
-    # --- keys ---
     def on_test_groq(self):
         self.groq_result.setText("Testing...")
-        QApplication.processEvents()          # show "Testing..." before the call blocks
+        QApplication.processEvents()
         if test_groq_key(self.groq_box.text().strip()):
             self.groq_result.setText("✓ Key works")
         else:
@@ -145,6 +138,6 @@ class SettingsWindow(QDialog):
             "TAVILY_API_KEY": self.tavily_box.text().strip(),
         }
         save_settings(settings)
-        cloud.set_api_key(settings["GROQ_API_KEY"])      # takes effect from her next reply
+        cloud.set_api_key(settings["GROQ_API_KEY"])
         lookup.set_api_key(settings["TAVILY_API_KEY"])
         self.accept()

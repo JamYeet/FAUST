@@ -1,7 +1,12 @@
+import json
+import math
+import os
 import re
+import time
+from datetime import datetime
 
 import ollama
-from llm import NUM_CTX
+from llm import LOG_DIR, NUM_CTX
 
 # --- Her name: speech-to-text often mishears "Faust" ---
 SOUNDALIKES = r"(?:fast|faus|foust|fost|feast|frost|felix|felice)"
@@ -25,7 +30,28 @@ def fix_name(text):
     return text
 
 
-JUDGE_MODEL = "llama3.1:8b"   # small and fast; it only says YES or NO
+JUDGE_LOG_PATH = os.path.join(LOG_DIR, f"judge_{datetime.now():%Y-%m-%d_%H-%M-%S}.jsonl")
+
+
+def log_judgement(text, transcript, seconds_since_reply, decision, source, confidence=None):
+    """Save one real decision with exactly what the judge saw, so mistakes can become test cases.
+    source: "judge", "orb" (clicked: skipped the judge) or "interrupted" (orb click stopped her reply)."""
+    entry = {
+        "time": time.time(),
+        "when": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
+        "model": JUDGE_MODEL,
+        "source": source,
+        "text": text,
+        "seconds_since_reply": None if seconds_since_reply is None else round(seconds_since_reply, 1),
+        "decision": decision,
+        "confidence": None if confidence is None else round(confidence, 3),
+        "transcript": [{"speaker": e["speaker"], "text": e["text"], "addressed": e["addressed"]} for e in transcript],
+    }
+    with open(JUDGE_LOG_PATH, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+JUDGE_MODEL = "llama3.1:8b"
 
 JUDGE_PROMPT = """You decide whether the user is speaking to Faust, a voice companion who is always listening.
 
@@ -51,7 +77,7 @@ The user just said: "{text}"
 
 Is the user speaking to Faust? Answer only YES or NO."""
 
-FOLLOWUP_WINDOW = 30   # seconds
+FOLLOWUP_WINDOW = 30
 
 def format_context(transcript):
     lines = []
@@ -63,9 +89,7 @@ def format_context(transcript):
     return "\n".join(lines) if lines else "(nothing yet)"
 
 
-def is_addressed(text, transcript, seconds_since_reply):
-
-
+def build_judge_prompt(text, transcript, seconds_since_reply):
     if seconds_since_reply is not None and seconds_since_reply < FOLLOWUP_WINDOW:
         last_spoke = "just now. The user is most likely still talking to her, unless they are clearly talking to someone else or reacting to something else."
         context_heading = "Recent conversation (still going)"
@@ -73,16 +97,19 @@ def is_addressed(text, transcript, seconds_since_reply):
         last_spoke = "not recently. This cannot be a follow-up to her."
         context_heading = "Earlier conversation (this has ended; the user has not been talking to Faust since)"
 
-    prompt = JUDGE_PROMPT.format(
+    return JUDGE_PROMPT.format(
         context_heading=context_heading,
         context=format_context(transcript),
         last_spoke=last_spoke,
         text=text,
     )
 
+
+def is_addressed(text, transcript, seconds_since_reply):
+    """Previous judge: a plain YES/NO answer, no confidence."""
     response = ollama.chat(
         model=JUDGE_MODEL,
-        messages=[{"role": "user", "content": prompt}],
+        messages=[{"role": "user", "content": build_judge_prompt(text, transcript, seconds_since_reply)}],
         options={"temperature": 0, "num_ctx": NUM_CTX},
         keep_alive=-1,
     )
@@ -118,7 +145,77 @@ def is_complete(text, transcript):
     return not answer.startswith("UNFINISHED")
 
 
+REPLY_AT = 0.5
+
+
+def _field(item, key):
+    """ollama returns dicts in older versions and objects in newer ones."""
+    return item.get(key) if isinstance(item, dict) else getattr(item, key, None)
+
+
+def yes_probability(response):
+    """How much of the model's probability went to YES rather than NO, from the logprobs of its answer."""
+    for position in _field(response, "logprobs") or []:
+        yes = no = 0.0
+        for option in _field(position, "top_logprobs") or []:
+            token = (_field(option, "token") or "").strip().upper()
+            if not token:
+                continue
+            p = math.exp(_field(option, "logprob"))
+            if "YES".startswith(token) or token.startswith("YES"):
+                yes += p
+            elif "NO".startswith(token) or token.startswith("NO"):
+                no += p
+        if yes + no > 0:
+            return yes / (yes + no)
+    # no usable logprobs: fall back to the plain answer
+    message = _field(response, "message")
+    answer = (_field(message, "content") or "").strip().upper()
+    return 1.0 if answer.startswith("YES") else 0.0
+
+
+def ask_judge(text, transcript, seconds_since_reply):
+    """The judge's raw answer, with the probabilities of its first tokens."""
+    return ollama.chat(
+        model=JUDGE_MODEL,
+        messages=[{"role": "user", "content": build_judge_prompt(text, transcript, seconds_since_reply)}],
+        options={"temperature": 0, "num_ctx": NUM_CTX, "num_predict": 2},
+        keep_alive=-1,
+        logprobs=True,
+        top_logprobs=10,
+    )
+
+
+def top_tokens(response):
+    """[(token, probability), ...] at each answer position, for checking the maths by eye."""
+    positions = []
+    for position in _field(response, "logprobs") or []:
+        options = _field(position, "top_logprobs") or []
+        positions.append([(_field(o, "token"), math.exp(_field(o, "logprob"))) for o in options])
+    return positions
+
+
+def addressed_confidence(text, transcript, seconds_since_reply):
+    """0..1: how likely the judge thinks the line was said to Faust."""
+    return yes_probability(ask_judge(text, transcript, seconds_since_reply))
+
+
+def judge_with_confidence(text, transcript, seconds_since_reply):
+    """(decision, confidence). Decision is YES, NO or WAIT (for her, but they haven't finished)."""
+    confidence = addressed_confidence(text, transcript, seconds_since_reply)
+    if confidence < REPLY_AT:
+        return "NO", confidence
+    if not is_complete(text, transcript):
+        return "WAIT", confidence
+    return "YES", confidence
+
+
 def judge(text, transcript, seconds_since_reply):
+    return judge_with_confidence(text, transcript, seconds_since_reply)[0]
+
+
+def judge_old(text, transcript, seconds_since_reply):
+    """The previous judge, for comparison."""
     if not is_addressed(text, transcript, seconds_since_reply):
         return "NO"
     if not is_complete(text, transcript):

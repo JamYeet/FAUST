@@ -1,4 +1,3 @@
-# src/faust_assistant/orb.py
 # A small floating orb: white, and it pulses in Faust's eye colour while she speaks.
 #   Left-click: stop her if she's replying, otherwise "I'm talking to you" (skips the judge once)
 #   Right-click: the same menu as the tray
@@ -11,14 +10,14 @@ from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QApplication, QWidget
 
-PULSE_COLOUR = "#BDD7E7"   # Faust's eye colour
-ORB_RADIUS = 26            # the white orb itself
-WINDOW_SIZE = 130          # leaves room around the orb for the glow
-GLOW_EXTRA = 30            # how far the glow reaches at full loudness
-LOUDNESS_GAIN = 6.0        # turns speech loudness (RMS) into a 0..1 pulse level
-LISTEN_WINDOW_S = 8        # after a click, how long she treats your next line as addressed
-DRAG_THRESHOLD = 4         # pixels moved before a press counts as a drag, not a click
-FRAME_MS = 33              # about 30 frames per second
+PULSE_COLOUR = "#BDD7E7"
+ORB_RADIUS = 26
+WINDOW_SIZE = 130
+GLOW_EXTRA = 30
+LOUDNESS_GAIN = 6.0
+LISTEN_WINDOW_S = 8
+DRAG_THRESHOLD = 4
+FRAME_MS = 33
 
 
 def loudness_now(speech, volume):
@@ -30,7 +29,7 @@ def loudness_now(speech, volume):
     window = audio[max(0, i - 512): i + 512]
     if len(window) == 0:
         return 0.0
-    rms = float(np.sqrt(np.mean(window ** 2))) / max(volume, 0.05)   # undo the volume slider
+    rms = float(np.sqrt(np.mean(window ** 2))) / max(volume, 0.05)
     return min(1.0, rms * LOUDNESS_GAIN)
 
 
@@ -41,9 +40,9 @@ class Orb(QWidget):
         self.setFixedSize(WINDOW_SIZE, WINDOW_SIZE)
         self.state = state
         self.menu = menu
-        self.level = 0.0                 # smoothed pulse level, 0..1
-        self.press_global = None         # where a left press started (screen coordinates)
-        self.press_window = None         # where the window was when it started
+        self.level = 0.0
+        self.press_global = None
+        self.press_window = None
         self.dragged = False
 
         self.settings = QSettings("FAUST", "FAUST")
@@ -58,10 +57,9 @@ class Orb(QWidget):
         self.timer.timeout.connect(self.tick)
         self.timer.start(FRAME_MS)
 
-    # --- animation ---
     def tick(self):
         target = loudness_now(self.state.speech, self.state.volume)
-        rate = 0.5 if target > self.level else 0.15    # rise quickly, fade gently
+        rate = 0.5 if target > self.level else 0.15
         self.level += (target - self.level) * rate
         self.setToolTip(self.tooltip())
         self.update()
@@ -86,7 +84,6 @@ class Orb(QWidget):
         not_listening = (self.state.deafened.is_set() or self.state.muted.is_set()
                          or not self.state.ready.is_set())
 
-        # glow: grows and brightens with her voice
         if self.level > 0.01:
             reach = ORB_RADIUS + GLOW_EXTRA * self.level
             glow = QRadialGradient(centre, reach)
@@ -98,20 +95,17 @@ class Orb(QWidget):
             p.setPen(Qt.NoPen)
             p.setBrush(glow)
             p.drawEllipse(centre, reach, reach)
-            # a thin, slightly darker ring so the pulse also shows on light backgrounds
             ring = QColor(PULSE_COLOUR).darker(125)
             ring.setAlpha(int(200 * self.level))
             p.setPen(QPen(ring, 2))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(centre, ORB_RADIUS + 2 + 6 * self.level, ORB_RADIUS + 2 + 6 * self.level)
 
-        # ring: shown while she's waiting for you after a click
         if self.listening_for_you():
             p.setPen(QPen(QColor(PULSE_COLOUR), 3))
             p.setBrush(Qt.NoBrush)
             p.drawEllipse(centre, ORB_RADIUS + 5, ORB_RADIUS + 5)
 
-        # the orb: soft white; grey when she isn't listening; light red if FAUST failed
         if self.state.failed.is_set():
             centre_colour, edge = "#ffffff", "#f3c4c4"
         elif not_listening:
@@ -126,7 +120,6 @@ class Orb(QWidget):
         p.drawEllipse(centre, ORB_RADIUS, ORB_RADIUS)
         p.end()
 
-    # --- mouse ---
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             self.press_global = event.globalPosition().toPoint()

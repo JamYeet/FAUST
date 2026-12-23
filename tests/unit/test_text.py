@@ -7,7 +7,6 @@ from llm import split_sentence
 from addressee import format_context, fix_name
 
 
-# --- split_sentence: cuts the streamed reply into sentences ---
 
 def test_simple_sentence():
     sentence, rest = split_sentence("Hello there. How are")
@@ -54,7 +53,6 @@ def test_two_sentences_come_out_one_at_a_time():
     assert rest == " Three"
 
 
-# --- format_context: turns the transcript into lines for the judge and router ---
 
 def test_format_context_labels_speakers():
     transcript = [
@@ -68,7 +66,6 @@ def test_format_context_empty():
     assert format_context([]) == "(nothing yet)"
 
 
-# --- fix_name: mishearings of her name, only where you'd address her ---
 
 def test_fix_name_fixes_addressing():
     assert fix_name("Fast, is it gonna rain later?") == "Faust, is it gonna rain later?"
