@@ -37,8 +37,8 @@ COMPUTE_TYPE = "int8_float16"
 audio_q = queue.Queue()
 
 
-def callback(indata, frames, time, status):
-    audio_q.put(indata[:, 0].copy()) 
+def callback(indata, frames, time, status, replying=False):
+    audio_q.put((indata[:, 0].copy(), replying)) 
 
 def load_stt():
     if STT_ENGINE == "parakeet":

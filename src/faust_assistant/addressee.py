@@ -35,7 +35,7 @@ JUDGE_LOG_PATH = os.path.join(LOG_DIR, f"judge_{datetime.now():%Y-%m-%d_%H-%M-%S
 
 def log_judgement(text, transcript, seconds_since_reply, decision, source, confidence=None):
     """Save one real decision with exactly what the judge saw, so mistakes can become test cases.
-    source: "judge", "orb" (clicked: skipped the judge) or "interrupted" (orb click stopped her reply)."""
+    source: "judge", "orb" (clicked: skipped the judge) "interrupted" (orb click stopped her reply) or "while replying"."""
     entry = {
         "time": time.time(),
         "when": f"{datetime.now():%Y-%m-%d %H:%M:%S}",
@@ -94,8 +94,8 @@ def build_judge_prompt(text, transcript, seconds_since_reply):
         last_spoke = "just now. The user is most likely still talking to her, unless they are clearly talking to someone else or reacting to something else."
         context_heading = "Recent conversation (still going)"
     else:
-        last_spoke = "not recently. This cannot be a follow-up to her."
-        context_heading = "Earlier conversation (this has ended; the user has not been talking to Faust since)"
+        last_spoke = "a while ago. The user may well be talking to her again."
+        context_heading = "Earlier conversation"
 
     return JUDGE_PROMPT.format(
         context_heading=context_heading,

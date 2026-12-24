@@ -15,7 +15,7 @@ import cloud
 from llm import warm_up, stream_reply as local_stream_reply
 from lookup import lookup
 from speak import load_voice, speak
-from addressee import judge_with_confidence, fix_name, log_judgement
+from addressee import REPLY_AT, addressed_confidence, judge_with_confidence, fix_name, log_judgement
 from user_profile import profile_note, update_profile
 
 JUDGE_CONTEXT_LINES = 10
@@ -84,6 +84,23 @@ def overheard(history, text, reason):
     history.append({"role": "user", "content": f"(Overheard, not said to Faust) {text}"})
 
 
+def remember(history, transcript, unlearned, text, seconds_since_reply):
+    """Said while she was replying: judged and remembered, never answered."""
+    context = transcript[-JUDGE_CONTEXT_LINES:]
+    confidence = addressed_confidence(text, context, seconds_since_reply)
+    addressed = confidence >= REPLY_AT
+    log_judgement(text, context, seconds_since_reply, "YES" if addressed else "NO", "while replying", confidence)
+    transcript.append({"time": time.time(), "speaker": "user", "text": text, "addressed": addressed})
+
+    reason = f"said while she was talking [{confidence:.0%}]"
+    if addressed:
+        unlearned.append((time.time(), text))
+        history.append({"role": "user", "content": text})
+        print(f"({reason}, remembered)")
+    else:
+        overheard(history, text, f"{reason}, not for Faust")
+
+
 def learn(lines):
     try:
         update_profile(lines)
@@ -101,6 +118,7 @@ def run(state):
 
     speaking = False
     chunks = []
+    said_over_her = False
     pre_roll = deque(maxlen=PRE_ROLL_CHUNKS)
 
     history = []            # only what she should see: what's said to her, overheard lines, her replies
@@ -112,8 +130,11 @@ def run(state):
     unlearned = []          # lines said to her that the profile hasn't seen yet
     learner = None
 
+    def capture(*args):
+        callback(*args, replying=state.speaking.is_set())
+
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                        blocksize=CHUNK, callback=callback):
+                        blocksize=CHUNK, callback=capture):
         print("Listening...")
 
         while not state.stop.is_set():
@@ -125,7 +146,7 @@ def run(state):
                 unlearned = []
 
             try:
-                chunk = audio_q.get(timeout=0.1)
+                chunk, replying = audio_q.get(timeout=0.1)
             except queue.Empty:
                 continue
 
@@ -140,6 +161,7 @@ def run(state):
 
             if result and 'start' in result:
                 speaking = True
+                said_over_her = replying
                 chunks = list(pre_roll)
                 print("Speech started")
 
@@ -180,6 +202,11 @@ def run(state):
                     continue
 
                 print(f"You said: {text} ({elapsed:.2f} s)")
+
+                if said_over_her:
+                    since = None if last_reply_time is None else time.time() - last_reply_time
+                    remember(history, transcript, unlearned, text, since)
+                    continue
 
                 if pending_text:
                     text = pending_text + " " + text

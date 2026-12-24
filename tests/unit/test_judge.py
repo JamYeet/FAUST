@@ -48,4 +48,4 @@ def test_prompt_just_spoke():
 
 
 def test_prompt_not_recently():
-    assert "Faust last spoke: not recently" in build_judge_prompt("Why?", PINEAPPLE, 600)
+    assert "Faust last spoke: a while ago" in build_judge_prompt("Why?", PINEAPPLE, 600)

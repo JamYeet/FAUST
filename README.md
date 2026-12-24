@@ -35,7 +35,7 @@ Reply (Llama 3.1 8B, in character)   Faust's persona: dry, efficient, composed
 Voice (Piper TTS)                    speaks each sentence as soon as it's ready
 ```
 
-Everything runs locally except the optional look-ups, which send only a short search query (see [Privacy](#privacy)).
+Listening, transcription and the judge run locally. Optionally, replies can come from Groq and look-ups from Tavily, which send text off your computer (see [Privacy](#privacy)).
 
 ### The judge
 
@@ -137,7 +137,22 @@ python tests/persona_test.py       # persona slips by type, 3 runs per case
 
 ## Privacy
 
-Audio, transcripts and conversations never leave your computer: speech detection, transcription and all language-model calls run locally. The only exception is live look-ups: when a question needs current information, a short search query (for example `Sydney weather forecast Thursday 17 December`) is sent to Tavily. Your words, the conversation and the audio are not sent.
+Audio never leaves your computer. Speech detection, transcription, the judge, the voice and the learning of your profile all run locally. What else is sent out depends on the keys you set up.
+
+**With a Groq API key**, replies are written by Groq's `openai/gpt-oss-120b`. When Faust replies, Groq receives:
+
+- what you said to her, and her replies, from the current session
+- **lines she overheard that weren't said to her**, including anything you said to other people and anything else her microphone picked up
+- the facts in your profile
+- the current date and time, and your location (city)
+
+Overheard lines are included so that she can refer back to them. They aren't sent the moment you say them, but they go along with her next reply. Keep this in mind if other people are nearby, or use **Deafen** so she stops listening.
+
+**With a Tavily API key**, a question that needs current information also sends a short search query (for example `Sydney weather forecast Thursday 17 December`) to Tavily.
+
+**Without a Groq key**, replies are written by the local model, and only Tavily search queries leave your computer. If Groq is unavailable, Faust falls back to the local model.
+
+Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`) are stored on your computer and contain what you've said.
 
 ## Roadmap
 
