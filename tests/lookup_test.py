@@ -1,4 +1,3 @@
-# tests/lookup_test.py
 import os
 import sys
 import time
@@ -49,65 +48,54 @@ LIMBUS = [
 ]
 
 TESTS = [
-    # (text, transcript, should_search)
 
-    # Changes over time
     ("What's the weather like tomorrow?",          [], True),
     ("Is Bunnings open on Sunday?",                [], True),
     ("Who won the cricket last night?",            [], True),
     ("What's happening in the news today?",        [], True),
 
-    # Niche or recent named things
     ("When's the next Limbus Company update?",     [], True),
 
-    # Follow-ups that ask something new
     ("What about the weekend?",                    WEATHER, True),
-    ("No, I meant in Melbourne",                   WEATHER, True),   # correction that changes the question
+    ("No, I meant in Melbourne",                   WEATHER, True),
 
-    # Requests for her, not for the internet
-    ("Give me a topic",                            CHAT, False),     # live false lookup
+    ("Give me a topic",                            CHAT, False),
     ("Tell me a joke",                             [], False),
 
-    # Greetings, small talk, reactions
     ("Hey Faust",                                  [], False),
     ("How are you?",                               CHAT, False),
     ("Nice!",                                      GAME, False),
-    ("Okay, thanks",                               WEATHER, False),  # reaction right after a lookup
+    ("Okay, thanks",                               WEATHER, False),
 
-    # General knowledge that doesn't change
     ("What's the capital of Japan?",               [], False),
     ("How do I boil an egg?",                      [], False),
 
-    # Reactions after different contexts (not weather)
     ("Haha, good one",                             JOKE, False),
     ("That's terrible",                            JOKE, False),
     ("Fair enough",                                OPINION, False),
-    ("No way, you're wrong",                       OPINION, False),   # disagreement, not a question
+    ("No way, you're wrong",                       OPINION, False),
     ("Oh, cool",                                   FACT, False),
     ("Makes sense",                                FACT, False),
-    ("Nice, can't wait",                           LIMBUS, False),    # reaction right after a lookup
+    ("Nice, can't wait",                           LIMBUS, False),
 
-    # Follow-ups that need her, not the internet
     ("Why do you think that?",                     OPINION, False),
     ("Can you explain it more simply?",            FACT, False),
     ("Give me another one",                        JOKE, False),
 
-    # Vague or conversational, nothing to search
     ("I'm bored",                                  CHAT, False),
     ("What should we talk about?",                 CHAT, False),
-    ("What were we just talking about?",           FACT, False),      # about this conversation
+    ("What were we just talking about?",           FACT, False),
 
-    # Tricky should-search
-    ("How much is a PS5 right now?",               [], True),          # price changes
-    ("Who's the Prime Minister of Australia?",     [], True),          # who currently holds a role
-    ("What's the Aussie dollar worth in US dollars?", [], True),       # exchange rate
-    ("Is Elden Ring Nightreign any good?",         [], True),          # recent named game
-    ("What's in the patch notes?",                 LIMBUS, True),      # follow-up asking something new
-    ("Is it going to rain this arvo?",             [], True),          # weather in slang
-    ("When does the next Spider-Man movie come out?", [], True),       # release date
+    ("How much is a PS5 right now?",               [], True),
+    ("Who's the Prime Minister of Australia?",     [], True),
+    ("What's the Aussie dollar worth in US dollars?", [], True),
+    ("Is Elden Ring Nightreign any good?",         [], True),
+    ("What's in the patch notes?",                 LIMBUS, True),
+    ("Is it going to rain this arvo?",             [], True),
+    ("When does the next Spider-Man movie come out?", [], True),
 ]
 
-results = []   # (should_search, query, elapsed)
+results = []
 
 for text, transcript, should_search in TESTS:
     start = time.perf_counter()
@@ -118,7 +106,7 @@ for text, transcript, should_search in TESTS:
         except Exception as e:
             if "rate_limit" not in str(e):
                 raise
-            response = getattr(e, "response", None)   # Groq says how long to wait
+            response = getattr(e, "response", None)
             wait = float(response.headers.get("retry-after", 5)) + 0.5 if response is not None else 5
             print(f"  (rate limited, waiting {wait:.1f} s)")
             time.sleep(wait)
@@ -135,8 +123,8 @@ print(f"\nPassed {passed}/{len(results)}")
 missed = sum(1 for s, q, _ in results if s and q is None)
 false_lookups = sum(1 for s, q, _ in results if not s and q is not None)
 print("\nMistakes by type:")
-print(f"  false lookup {false_lookups}")   # slow and off-topic replies
-print(f"  missed       {missed}")          # she guesses instead of knowing
+print(f"  false lookup {false_lookups}")
+print(f"  missed       {missed}")
 
-times = [t for _, _, t in results[1:]]   # skip the first call (may include model loading)
+times = [t for _, _, t in results[1:]]
 print(f"\nSpeed: average {sum(times) / len(times):.2f} s, slowest {max(times):.2f} s")

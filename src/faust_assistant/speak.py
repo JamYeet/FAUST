@@ -9,7 +9,7 @@ VOICE_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "voices", "en_G
 VOLUME = 0.6
 PAUSE_MIN = 0.3  
 PAUSE_MAX = 1.0 
-BREATH_MIN = 0.2   # pause after each sentence (seconds)
+BREATH_MIN = 0.2
 BREATH_MAX = 0.5
 
 def load_voice():
@@ -50,7 +50,7 @@ def speak(voice, text, volume=VOLUME, state=None):
     audio = np.concatenate(audio_parts) * volume
 
     if state is not None:
-        state.speech = (audio, sample_rate, time.perf_counter())   # the orb pulses from this
+        state.speech = (audio, sample_rate, time.perf_counter())
     try:
         sd.play(audio, sample_rate)
         sd.wait()

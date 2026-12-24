@@ -1,0 +1,97 @@
+# Invented sessions, graded by Claude before any scores were seen. Change any grade you disagree with.
+# 5 definitely for Faust, 4 probably, 3 unsure, 2 probably not, 1 definitely not.
+# Columns: grade | seconds since the previous line | speaker | text
+# Faust's lines ("-") are what she said, if the line before was for her.
+
+== chatting, changing topic
+5 | 0  | user  | Hey Faust, you there?
+- | 2  | faust | Present.
+5 | 6  | user  | How long does rice keep in the fridge?
+- | 2  | faust | About a day is the cautious answer.
+5 | 8  | user  | Really? Only a day?
+- | 2  | faust | Bacteria that survive cooking multiply if it lingers.
+4 | 5  | user  | Okay.
+5 | 12 | user  | So what's a good film for tonight?
+- | 2  | faust | Arrival, if you have the patience for it.
+5 | 7  | user  | Who directed it?
+- | 2  | faust | Denis Villeneuve.
+4 | 4  | user  | Nice.
+5 | 20 | user  | Anyway, how do magnets work?
+- | 2  | faust | Aligned electron spins produce a field that acts at a distance.
+4 | 6  | user  | I didn't get that at all.
+- | 2  | faust | Then picture many tiny magnets all pointing the same way.
+5 | 5  | user  | Also, what day is it?
+- | 2  | faust | Wednesday.
+3 | 45 | user  | Hmm, I should probably shower.
+5 | 9  | user  | Can you tell me a fun fact first?
+- | 2  | faust | Octopuses have three hearts.
+3 | 4  | user  | Huh.
+4 | 5  | user  | Alright, see you later.
+
+== gaming
+1 | 0  | user  | Okay, one more run.
+1 | 14 | user  | No, no, where did he come from?
+1 | 6  | user  | That was not my fault.
+5 | 20 | user  | Faust, how do I beat a boss that heals?
+- | 2  | faust | Deny the heal. Save your burst damage for when it begins.
+3 | 8  | user  | Save the burst, got it.
+1 | 25 | user  | Come on, come on.
+1 | 4  | user  | Why won't you die?
+1 | 10 | user  | Yes! Finally!
+2 | 3  | user  | Did you see that?
+2 | 18 | user  | What's this item even for?
+3 | 9  | user  | Is fire good against ice types?
+- | 2  | faust | Usually, yes. Check this game's chart.
+1 | 30 | user  | Oh, you have got to be kidding me.
+2 | 12 | user  | Should I just quit?
+
+== someone else in the room, then a call
+1 | 0  | user  | Mum, have you seen my charger?
+1 | 5  | user  | No, the black one.
+1 | 8  | user  | Never mind, found it.
+5 | 40 | user  | Faust, set a reminder for six.
+- | 2  | faust | I cannot set reminders. Use your phone.
+3 | 6  | user  | Fair enough.
+1 | 60 | user  | Hello? Yeah, I can hear you.
+1 | 5  | user  | What time are we meeting?
+1 | 6  | user  | Can you send me the address?
+1 | 7  | user  | Hang on, let me check.
+5 | 4  | user  | Faust, what's the date on Saturday?
+- | 2  | faust | The twenty-sixth.
+2 | 5  | user  | Yeah, the twenty-sixth works.
+1 | 8  | user  | Do you want me to bring anything?
+1 | 6  | user  | Okay, bye.
+2 | 10 | user  | Right, where was I?
+
+== watching a video
+2 | 0  | user  | Let's see what this one's about.
+1 | 25 | user  | That's not how that works.
+2 | 15 | user  | Wait, what did he just say?
+5 | 30 | user  | Faust, is it true that we only use ten percent of our brains?
+- | 2  | faust | It is not. Nearly all of it is active over a day.
+4 | 5  | user  | Knew it.
+1 | 20 | user  | This guy is making it up.
+2 | 12 | user  | Where's he getting that from?
+4 | 9  | user  | What do you think?
+- | 2  | faust | I think the claim needs a source.
+2 | 40 | user  | Oh, that's actually cool.
+2 | 35 | user  | How do they film that?
+1 | 8  | user  | Like and subscribe, sure, sure.
+
+== mixed
+5 | 0  | user  | Faust, how do you say thank you in Japanese?
+- | 2  | faust | Arigatou gozaimasu, when being polite.
+3 | 6  | user  | Arigatou gozaimasu.
+4 | 10 | user  | Did I say that right?
+- | 2  | faust | Close enough.
+1 | 30 | user  | Coming! Two minutes!
+2 | 90 | user  | Okay, I'm back.
+5 | 6  | user  | And how about goodbye?
+- | 2  | faust | Sayounara, though it sounds rather final.
+1 | 7  | user  | Sam, listen to this.
+1 | 4  | user  | Sayounara.
+2 | 5  | user  | She taught me that.
+5 | 15 | user  | So do you speak any other languages?
+- | 2  | faust | I can manage several.
+1 | 8  | user  | I'm running fast today.
+3 | 6  | user  | What was I going to ask?
