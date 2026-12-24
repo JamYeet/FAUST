@@ -13,7 +13,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install pytest ollama
+        run: pip install pytest ollama python-dotenv
 
       - name: Run unit tests
         run: pytest
