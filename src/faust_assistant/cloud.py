@@ -16,7 +16,7 @@ client = None
 def set_api_key(key):
     """Swap the Groq key while FAUST runs. A blank key means local-only: the fallback takes over."""
     global client
-    client = Groq(api_key=key, timeout=5, max_retries=0) if key else None   # fail fast so the local fallback takes over
+    client = Groq(api_key=key, timeout=5, max_retries=0) if key else None
 
 
 set_api_key(load_settings()["GROQ_API_KEY"])

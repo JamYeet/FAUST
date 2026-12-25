@@ -17,7 +17,7 @@ Microphone
 Speech detection (Silero VAD)        finds where speech starts and stops
    │
    ▼
-Transcription (Whisper large-v3-turbo) turns speech into text, locally on the GPU
+Transcription (Parakeet TDT 0.6B v2)   turns speech into text, locally on the CPU
    │
    ▼
 Judge (Llama 3.1 8B via Ollama)      is the user talking to Faust? YES / NO / WAIT
@@ -43,7 +43,7 @@ The judge is the core of FAUST. It looks at the new sentence, the last few lines
 
 - **Direct address vs. mentions:** "Faust, what's the time?" is for her. "I'm just talking to Faust, one sec" is not.
 - **Follow-ups:** a short "Why?" right after she speaks is for her. The same "Why?" ten minutes later is not.
-- **Misheard words:** Whisper sometimes hears "fast" as "Faust". The judge checks whether the name actually makes sense in the sentence.
+- **Misheard words:** Speech-to-text sometimes hears "fast" as "Faust". The judge checks whether the name actually makes sense in the sentence.
 - **Unfinished sentences:** "Faust, what's the capital of…" makes her wait for the rest instead of replying to half a sentence.
 
 Anything with a clear rule, like timing, is decided in code. Only the judgement calls go to the language model.
@@ -84,7 +84,7 @@ Model choice: on the first test set, Llama 3.2 3B scored 19/22 (with false alarm
 
 ## Requirements
 
-- Windows with an NVIDIA GPU with 8 GB of VRAM (developed on an RTX 3070). With FAUST running, about 7.5 GB is in use, so close other GPU-heavy apps such as games.
+- Windows with an NVIDIA GPU with 8 GB of VRAM (developed on an RTX 3070). The language model runs on the GPU, so other GPU-heavy apps such as games make her slower.
 - Python 3.11
 - [Ollama](https://ollama.com) with the `llama3.1:8b` model
 - A microphone and **headphones** (on speakers, Faust can hear herself; see #7)
@@ -97,7 +97,7 @@ git clone https://github.com/JamYeet/FAUST.git
 cd FAUST
 python -m venv .venv
 source .venv/Scripts/activate        # Git Bash; on PowerShell: .venv\Scripts\Activate.ps1
-pip install numpy sounddevice torch silero-vad faster-whisper nvidia-cublas-cu12 nvidia-cudnn-cu12 ollama piper-tts tavily-python python-dotenv
+pip install numpy sounddevice torch silero-vad "onnx-asr[cpu,hub]" ollama piper-tts tavily-python python-dotenv groq PySide6
 ollama pull llama3.1:8b
 ```
 
@@ -116,14 +116,14 @@ TAVILY_API_KEY=your-key-here
 
 `.env` is gitignored. Never commit or share your key. Without a key, FAUST runs normally, just without look-ups.
 
-The Whisper model (about 1.6 GB) downloads automatically on the first run.
+The Parakeet speech model downloads automatically on the first run.
 
 ## Run
 
 Start Ollama, then:
 
 ```bash
-python src/faust_assistant/audio.py
+python src/faust_assistant/app.py
 ```
 
 Talk normally. Use her name to start a conversation; follow-ups right after she speaks don't need it.
@@ -159,7 +159,7 @@ Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`) are stored on
 - **v1: Working demo** ✅ (listening, transcription, judge, persona replies, voice, evaluation)
 - **v2: Real assistant** (in progress)
   - ✅ Streaming replies and model warm-up
-  - ✅ More accurate speech-to-text (Whisper large-v3-turbo)
+  - ✅ More accurate speech-to-text (Parakeet)
   - ✅ Live look-ups
   - Tests and CI (#10)
   - Tray app with a mute toggle, and a packaged `.exe` (#30)

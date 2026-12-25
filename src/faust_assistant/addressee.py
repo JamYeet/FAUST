@@ -8,17 +8,13 @@ from datetime import datetime
 import ollama
 from llm import LOG_DIR, NUM_CTX
 
-# --- Her name: speech-to-text often mishears "Faust" ---
 SOUNDALIKES = r"(?:fast|faus|foust|fost|feast|frost|felix|felice)"
-AFTER_GREETING = r"(?:fast|first|faus|foust|fost|feast|frost|felix|felice)"   # "first" only after "hey"
+AFTER_GREETING = r"(?:fast|first|faus|foust|fost|feast|frost|felix|felice)"
 GREETING = r"(?:hey|hi|so|okay|ok|oh|yo|well)"
 
 NAME_FIXES = [
-    # "Hey First?"  "So fast, ..."
     (re.compile(rf"^({GREETING},?\s+){AFTER_GREETING}(?=[,?.!]|$)", re.I), r"\1Faust"),
-    # "Fast, is it gonna rain?"  "Faus, what is Arknights?"
     (re.compile(rf"^{SOUNDALIKES}(?=[,?.!]|$)", re.I), "Faust"),
-    # "What do you think, Felix?"
     (re.compile(rf"(,\s*){SOUNDALIKES}(?=[?.!]?$)", re.I), r"\1Faust"),
 ]
 
@@ -168,7 +164,6 @@ def yes_probability(response):
                 no += p
         if yes + no > 0:
             return yes / (yes + no)
-    # no usable logprobs: fall back to the plain answer
     message = _field(response, "message")
     answer = (_field(message, "content") or "").strip().upper()
     return 1.0 if answer.startswith("YES") else 0.0

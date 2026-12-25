@@ -59,11 +59,11 @@ def main():
     def run_assistant():
         try:
             assistant.run(state)
-        except BaseException as e:           # includes SystemExit from warm_up()
+        except BaseException as e:
             print(f"FAUST stopped: {e!r}")
             state.failed.set()
 
-    threading.Thread(target=run_assistant, daemon=True).start()   # daemon: can't keep the app alive
+    threading.Thread(target=run_assistant, daemon=True).start()
 
     icons = {name: make_icon(colour) for name, (colour, _) in STATUS.items()}
     tray = QSystemTrayIcon(icons["loading"])
@@ -126,7 +126,6 @@ def main():
     tray.setContextMenu(menu)
     tray.show()
 
-    # --- keep the icon and tooltip in sync (Qt widgets must only be touched on the main thread) ---
     shown = {"status": None}
 
     def refresh():

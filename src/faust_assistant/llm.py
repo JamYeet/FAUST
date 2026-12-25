@@ -4,13 +4,14 @@ import json
 import os
 from datetime import datetime
 
+from paths import LOG_DIR
+
 
 MODEL = "llama3.1:8b"
 NUM_CTX = 8192
 
 PERSONA_TEMPERATURE = 0.5
 
-LOG_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
 LOG_PATH = os.path.join(LOG_DIR, f"persona_{datetime.now():%Y-%m-%d_%H-%M-%S}.jsonl")
 
@@ -111,7 +112,7 @@ def split_sentence(buffer):
     for i, ch in enumerate(buffer[:-1]):
         if ch in SENTENCE_ENDS and buffer[i + 1].isspace():
             if ch == "." and i > 0 and buffer[i - 1] == ".":
-                continue                       # part of "...", so not a sentence end
+                continue
             return buffer[:i + 1].strip(), buffer[i + 1:]
     return None, buffer
 

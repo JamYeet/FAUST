@@ -1,11 +1,10 @@
-import os
 import random
 import time
 import numpy as np
 import sounddevice as sd
 from piper import PiperVoice
+from paths import VOICE_PATH
 
-VOICE_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "voices", "en_GB-jenny_dioco-medium.onnx")
 VOLUME = 0.6
 PAUSE_MIN = 0.3  
 PAUSE_MAX = 1.0 

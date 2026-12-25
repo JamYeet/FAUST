@@ -1,15 +1,13 @@
 import json
-import os
 import urllib.request
-from pathlib import Path
 
 from dotenv import dotenv_values, set_key
 
 from llm import MODEL
+from paths import BUNDLE_DIR, CONFIG_DIR
 
-CONFIG_DIR = Path(os.getenv("APPDATA", Path.home())) / "FAUST"
 ENV_PATH = CONFIG_DIR / ".env"
-PROJECT_ENV = Path(__file__).resolve().parents[2] / ".env"
+PROJECT_ENV = BUNDLE_DIR / ".env"
 
 SETTING_KEYS = ["GROQ_API_KEY", "TAVILY_API_KEY"]
 OLLAMA_URL = "http://localhost:11434/api/tags"

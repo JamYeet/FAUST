@@ -1,5 +1,3 @@
-import audio   # first: sets up the NVIDIA DLL paths before torch / Whisper load
-
 import queue
 import threading
 import time
@@ -23,7 +21,7 @@ MAX_WAIT_S = 1.5
 MAX_WAITS = 3
 CLOUD_COOLDOWN_S = 60
 
-PROFILE_AFTER_S = 30       # quiet this long, then learn from what was said to her
+PROFILE_AFTER_S = 30
 
 cloud_off_until = 0
 
@@ -47,7 +45,7 @@ def reply_sentences(history, transcript, text):
             if spoken:
                 history.append({"role": "assistant", "content": " ".join(spoken)})
                 return
-            history.pop()                    # cloud already added the user line
+            history.pop()
 
     knowledge = lookup(text, transcript[-(JUDGE_CONTEXT_LINES + 1):-1])
     yield from local_stream_reply(history, text, knowledge, profile_note())
@@ -121,13 +119,13 @@ def run(state):
     said_over_her = False
     pre_roll = deque(maxlen=PRE_ROLL_CHUNKS)
 
-    history = []            # only what she should see: what's said to her, overheard lines, her replies
-    transcript = []         # everything heard and said (the judge sees the last few lines)
+    history = []
+    transcript = []
     last_reply_time = None
     pending_text = None
     pending_since = None
     waits = 0
-    unlearned = []          # lines said to her that the profile hasn't seen yet
+    unlearned = []
     learner = None
 
     def capture(*args):
@@ -235,7 +233,7 @@ def run(state):
                     continue
 
                 pending_text, waits = None, 0
-                addressed = decision != "NO"      # a WAIT at the limit counts as YES
+                addressed = decision != "NO"
                 transcript.append({"time": time.time(), "speaker": "user",
                                    "text": text, "addressed": addressed})
                 if addressed:
