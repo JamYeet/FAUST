@@ -49,7 +49,7 @@ def load_facts(path=PROFILE_PATH):
         match = FACT_LINE.match(line.strip())
         if match:
             facts.append(match.groupdict())
-        elif line.startswith("- "):              # typed in by hand
+        elif line.startswith("- "):
             facts.append({"fact": line[2:].strip(), "date": str(date.today()), "quote": ""})
     return facts
 
@@ -60,7 +60,7 @@ def format_fact(fact):
 
 def save_facts(facts, retired, path=PROFILE_PATH, history_path=HISTORY_PATH):
     path.parent.mkdir(parents=True, exist_ok=True)
-    if retired:                                   # history first, so a crash can't lose a fact
+    if retired:
         with open(history_path, "a", encoding="utf-8") as file:
             file.writelines(f"{format_fact(f)} retired {date.today()}\n" for f in retired)
     temporary = path.with_suffix(".tmp")

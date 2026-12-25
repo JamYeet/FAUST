@@ -9,12 +9,14 @@ class FaustState:
 
     def __init__(self):
         self.stop = threading.Event()
-        self.deafened = threading.Event()   # Deafen Faust: mic input is thrown away, nothing transcribed
-        self.muted = threading.Event()      # Mute Faust: she still hears, but never replies
+        self.deafened = threading.Event()
+        self.muted = threading.Event()
         self.ready = threading.Event()
         self.failed = threading.Event()
         self.speaking = threading.Event()
-        self.interrupt = threading.Event()  # orb click while she's replying: stop her
-        self.listen_until = 0.0             # orb click: until this time, her next line skips the judge
-        self.speech = None                  # (audio, sample_rate, start_time) of the sentence playing now, for the orb
+        self.interrupt = threading.Event()
+        self.listen_until = 0.0
+        self.speech = None
+        self.stage = "starting"
+        self.error = ""
         self.volume = 0.6  

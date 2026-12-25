@@ -1,7 +1,3 @@
-# A small floating orb: white, and it pulses in Faust's eye colour while she speaks.
-#   Left-click: stop her if she's replying, otherwise "I'm talking to you" (skips the judge once)
-#   Right-click: the same menu as the tray
-#   Drag: move it anywhere; the position is remembered
 import time
 
 import numpy as np
@@ -151,7 +147,7 @@ class Orb(QWidget):
         if self.state.deafened.is_set() or not self.state.ready.is_set():
             return
         if self.state.speaking.is_set():
-            self.state.interrupt.set()      # respond() stops after the current sentence
-            sd.stop()                       # and this cuts the current sentence off now
+            self.state.interrupt.set()
+            sd.stop()
         else:
             self.state.listen_until = time.time() + LISTEN_WINDOW_S

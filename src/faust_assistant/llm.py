@@ -1,8 +1,9 @@
 import ollama
-import sys
 import json
 import os
 from datetime import datetime
+
+from paths import LOG_DIR
 
 
 MODEL = "llama3.1:8b"
@@ -10,7 +11,6 @@ NUM_CTX = 8192
 
 PERSONA_TEMPERATURE = 0.5
 
-LOG_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "logs")
 os.makedirs(LOG_DIR, exist_ok=True)
 LOG_PATH = os.path.join(LOG_DIR, f"persona_{datetime.now():%Y-%m-%d_%H-%M-%S}.jsonl")
 
@@ -111,7 +111,7 @@ def split_sentence(buffer):
     for i, ch in enumerate(buffer[:-1]):
         if ch in SENTENCE_ENDS and buffer[i + 1].isspace():
             if ch == "." and i > 0 and buffer[i - 1] == ".":
-                continue                       # part of "...", so not a sentence end
+                continue
             return buffer[:i + 1].strip(), buffer[i + 1:]
     return None, buffer
 
@@ -137,22 +137,26 @@ def stream_reply(history, text, knowledge=None, profile=None):
 
     full_reply = ""
     buffer = ""
-    for chunk in ollama.chat(model=MODEL, messages=messages, stream=True,
-                             options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
-                             keep_alive=-1):
-        piece = chunk["message"]["content"]
-        full_reply += piece
-        buffer += piece
+    try:
+        for chunk in ollama.chat(model=MODEL, messages=messages, stream=True,
+                                 options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
+                                 keep_alive=-1):
+            piece = chunk["message"]["content"]
+            full_reply += piece
+            buffer += piece
 
-        while True:
-            sentence, buffer = split_sentence(buffer)
-            if sentence is None:
-                break
-            if sentence:
-                yield sentence
+            while True:
+                sentence, buffer = split_sentence(buffer)
+                if sentence is None:
+                    break
+                if sentence:
+                    yield sentence
 
-    if buffer.strip():
-        yield buffer.strip()
+        if buffer.strip():
+            yield buffer.strip()
+    except GeneratorExit:
+        history.append({"role": "assistant", "content": full_reply})
+        raise
     log_reply(messages, text, full_reply)
     history.append({"role": "assistant", "content": full_reply})
 
@@ -167,9 +171,6 @@ def warm_up():
             keep_alive=-1,
         )
     except ConnectionError:
-        print("\nCan't reach Ollama. Start the Ollama app (or run `ollama serve`), then try again.")
-        sys.exit(1)
+        raise RuntimeError("Can't reach Ollama. Start the Ollama app, then restart FAUST.")
     except ollama.ResponseError as e:
-        print(f"\nOllama error: {e.error}")
-        print(f"If the model isn't downloaded yet, run: ollama pull {MODEL}")
-        sys.exit(1)
+        raise RuntimeError(f"Ollama error: {e.error}\nIf the model isn't downloaded yet, run: ollama pull {MODEL}")
