@@ -137,22 +137,26 @@ def stream_reply(history, text, knowledge=None, profile=None):
 
     full_reply = ""
     buffer = ""
-    for chunk in ollama.chat(model=MODEL, messages=messages, stream=True,
-                             options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
-                             keep_alive=-1):
-        piece = chunk["message"]["content"]
-        full_reply += piece
-        buffer += piece
+    try:
+        for chunk in ollama.chat(model=MODEL, messages=messages, stream=True,
+                                 options={"temperature": PERSONA_TEMPERATURE, "num_ctx": NUM_CTX},
+                                 keep_alive=-1):
+            piece = chunk["message"]["content"]
+            full_reply += piece
+            buffer += piece
 
-        while True:
-            sentence, buffer = split_sentence(buffer)
-            if sentence is None:
-                break
-            if sentence:
-                yield sentence
+            while True:
+                sentence, buffer = split_sentence(buffer)
+                if sentence is None:
+                    break
+                if sentence:
+                    yield sentence
 
-    if buffer.strip():
-        yield buffer.strip()
+        if buffer.strip():
+            yield buffer.strip()
+    except GeneratorExit:
+        history.append({"role": "assistant", "content": full_reply})
+        raise
     log_reply(messages, text, full_reply)
     history.append({"role": "assistant", "content": full_reply})
 

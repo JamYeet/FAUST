@@ -108,20 +108,24 @@ def stream_reply(history, text):
     sentences, query = [], None
     profile = profile_note()
 
-    for kind, value in stream_groq(build_messages(history, profile=profile), use_tool=True):
-        if kind == "tool":
-            query = value
-            break
-        sentences.append(value)
-        yield value
+    try:
+        for kind, value in stream_groq(build_messages(history, profile=profile), use_tool=True):
+            if kind == "tool":
+                query = value
+                break
+            sentences.append(value)
+            yield value
 
-    if query:
-        t = time.perf_counter()
-        knowledge = search(query)
-        print(f"  [lookup: {query} ({time.perf_counter() - t:.2f} s)]")
-        for _, sentence in stream_groq(build_messages(history, knowledge, profile), use_tool=False):
-            sentences.append(sentence)
-            yield sentence
+        if query:
+            t = time.perf_counter()
+            knowledge = search(query)
+            print(f"  [lookup: {query} ({time.perf_counter() - t:.2f} s)]")
+            for _, sentence in stream_groq(build_messages(history, knowledge, profile), use_tool=False):
+                sentences.append(sentence)
+                yield sentence
+    except GeneratorExit:
+        history.append({"role": "assistant", "content": " ".join(sentences)})
+        raise
 
     history.append({"role": "assistant", "content": " ".join(sentences)})
 
