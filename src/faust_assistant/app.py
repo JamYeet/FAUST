@@ -63,7 +63,8 @@ def main():
 
     running, has_model = check_ollama()
     if not (running and has_model):
-        SettingsWindow().exec()
+        if SettingsWindow().exec() == SettingsWindow.Rejected:
+            return
 
     def run_assistant():
         try:
