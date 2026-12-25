@@ -17,4 +17,6 @@ class FaustState:
         self.interrupt = threading.Event()
         self.listen_until = 0.0
         self.speech = None
+        self.stage = "starting"
+        self.error = ""
         self.volume = 0.6  

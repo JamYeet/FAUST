@@ -1,24 +1,33 @@
+import os
 import sys
 import threading
+import traceback
 
-import sounddevice as sd
-from PySide6.QtCore import QSettings, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMenu, QSlider,
-                               QSystemTrayIcon, QWidget, QWidgetAction)
+import crash_log
 
-import assistant
-from config import check_ollama
-from orb import Orb
-from settings_window import SettingsWindow
-from state import FaustState
+crash_log.start()
+
+try:
+    import sounddevice as sd
+    from PySide6.QtCore import QSettings, Qt, QTimer
+    from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
+    from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMenu, QMessageBox, QSlider,
+                                   QSystemTrayIcon, QWidget, QWidgetAction)
+
+    import assistant
+    from config import check_ollama
+    from orb import Orb
+    from settings_window import SettingsWindow
+    from state import FaustState
+except Exception as e:
+    crash_log.fatal(e)
 
 STATUS = {
     "loading":   ("#9e9e9e", "FAUST: loading..."),
     "listening": ("#4caf50", "FAUST: listening"),
     "muted":     ("#f0a030", "FAUST: muted (listening, not speaking)"),
     "deafened":  ("#555555", "FAUST: deafened (not listening)"),
-    "error":     ("#d9534f", "FAUST: couldn't start - check Settings, then restart FAUST"),
+    "error":     ("#d9534f", "FAUST: stopped working"),
 }
 
 
@@ -60,7 +69,8 @@ def main():
         try:
             assistant.run(state)
         except BaseException as e:
-            print(f"FAUST stopped: {e!r}")
+            traceback.print_exc()
+            state.error = f"FAUST stopped while {state.stage}.\n\n{type(e).__name__}: {e}"
             state.failed.set()
 
     threading.Thread(target=run_assistant, daemon=True).start()
@@ -113,6 +123,9 @@ def main():
     settings_action = QAction("Settings...")
     settings_action.triggered.connect(lambda: SettingsWindow().exec())
 
+    logs_action = QAction("Open logs folder")
+    logs_action.triggered.connect(lambda: os.startfile(crash_log.LOG_DIR))
+
     quit_action = QAction("Quit")
     quit_action.triggered.connect(quit_app)
 
@@ -122,6 +135,7 @@ def main():
     menu.addSeparator()
     menu.addAction(orb_action)
     menu.addAction(settings_action)
+    menu.addAction(logs_action)
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
     tray.show()
@@ -134,6 +148,8 @@ def main():
             tray.setIcon(icons[status])
             tray.setToolTip(STATUS[status][1])
             shown["status"] = status
+            if status == "error":
+                QMessageBox.critical(None, "FAUST", f"{state.error}\n\nDetails are in:\n{crash_log.APP_LOG}")
 
     timer = QTimer()
     timer.timeout.connect(refresh)
@@ -144,4 +160,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        crash_log.fatal(e)

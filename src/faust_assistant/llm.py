@@ -1,5 +1,4 @@
 import ollama
-import sys
 import json
 import os
 from datetime import datetime
@@ -168,9 +167,6 @@ def warm_up():
             keep_alive=-1,
         )
     except ConnectionError:
-        print("\nCan't reach Ollama. Start the Ollama app (or run `ollama serve`), then try again.")
-        sys.exit(1)
+        raise RuntimeError("Can't reach Ollama. Start the Ollama app, then restart FAUST.")
     except ollama.ResponseError as e:
-        print(f"\nOllama error: {e.error}")
-        print(f"If the model isn't downloaded yet, run: ollama pull {MODEL}")
-        sys.exit(1)
+        raise RuntimeError(f"Ollama error: {e.error}\nIf the model isn't downloaded yet, run: ollama pull {MODEL}")

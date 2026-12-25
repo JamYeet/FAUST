@@ -152,7 +152,7 @@ Overheard lines are included so that she can refer back to them. They aren't sen
 
 **Without a Groq key**, replies are written by the local model, and only Tavily search queries leave your computer. If Groq is unavailable, Faust falls back to the local model.
 
-Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`) are stored on your computer and contain what you've said.
+Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`, or `%APPDATA%\FAUST\logs` for the packaged app) are stored on your computer and contain what you've said, including overheard lines.
 
 ## Roadmap
 

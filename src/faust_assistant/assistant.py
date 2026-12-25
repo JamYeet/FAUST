@@ -107,10 +107,14 @@ def learn(lines):
 
 
 def run(state):
+    state.stage = "loading the language model"
     warm_up()
+    state.stage = "loading the speech detector"
     vad_model = load_silero_vad()
     vad = VADIterator(vad_model, sampling_rate=SAMPLE_RATE, min_silence_duration_ms=300)
+    state.stage = "loading the speech model (downloaded on the first run)"
     stt_model = load_stt()
+    state.stage = "loading the voice"
     voice = load_voice()
     state.ready.set()
 
@@ -131,8 +135,10 @@ def run(state):
     def capture(*args):
         callback(*args, replying=state.speaking.is_set())
 
+    state.stage = "opening the microphone"
     with sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32",
                         blocksize=CHUNK, callback=capture):
+        state.stage = "listening"
         print("Listening...")
 
         while not state.stop.is_set():
