@@ -14,28 +14,25 @@ Most voice assistants need a wake word. FAUST doesn't. She listens all the time 
 Microphone
    │
    ▼
-Speech detection (Silero VAD)        finds where speech starts and stops
+Speech detection (Silero VAD)          finds where speech starts and stops
    │
    ▼
 Transcription (Parakeet TDT 0.6B v2)   turns speech into text, locally on the CPU
    │
    ▼
-Judge (Llama 3.1 8B via Ollama)      is the user talking to Faust? YES / NO / WAIT
+Judge (Llama 3.1 8B via Ollama)        is the user talking to Faust? YES / NO / WAIT
    │
    ├── NO   → stays quiet, but keeps the line in her history as "overheard"
    ├── WAIT → the sentence sounds unfinished; waits for the rest, then judges again
    └── YES  ↓
-Look-up router (Llama 3.1 8B)        does this need current or niche info? writes a search query
-   │
-   ├── needed → web search (Tavily), results given to Faust as her own knowledge
+Reply (in character)                   Faust's persona: dry, efficient, composed
+   │     Groq gpt-oss-120b with a key, local Llama 3.1 8B without one or if Groq is unavailable
+   │     searches the web (Tavily) first if the question needs current information
    ▼
-Reply (Llama 3.1 8B, in character)   Faust's persona: dry, efficient, composed
-   │                                 streamed sentence by sentence
-   ▼
-Voice (Piper TTS)                    speaks each sentence as soon as it's ready
+Voice (Piper TTS)                      speaks each sentence as soon as it's ready
 ```
 
-Listening, transcription and the judge run locally. Optionally, replies can come from Groq and look-ups from Tavily, which send text off your computer (see [Privacy](#privacy)).
+Listening, transcription and the judge run locally. With the optional keys, replies come from Groq and look-ups from Tavily, which send text off your computer (see [Privacy](#privacy)).
 
 ### The judge
 
@@ -46,11 +43,18 @@ The judge is the core of FAUST. It looks at the new sentence, the last few lines
 - **Misheard words:** Speech-to-text sometimes hears "fast" as "Faust". The judge checks whether the name actually makes sense in the sentence.
 - **Unfinished sentences:** "Faust, what's the capital of…" makes her wait for the rest instead of replying to half a sentence.
 
-Anything with a clear rule, like timing, is decided in code. Only the judgement calls go to the language model.
+There are no keyword rules. The code turns timing into words ("Faust last spoke: ...") and the model makes the call.
+
+- **While she's talking:** what you say is judged and remembered, but not answered.
+- **Orb:** click it to talk to her without the judge, or to interrupt her.
+
+### Profile
+
+FAUST saves lasting facts about you from what you say to her and uses them in replies. The judge doesn't use them yet.
 
 ### Live look-ups
 
-Faust can't know today's weather or a game released last year, so a small router decides whether a question needs current or niche information. If it does, the router writes a short search query (using recent context, today's date and your location), and the top results are passed to Faust just for that reply.
+Faust can't know today's weather or a game released last year, so the model writing the reply decides whether a question needs current or niche information (the local fallback uses a small router prompt for this). If it does, it writes a short search query using recent context, today's date and your location, and the top results are passed to Faust just for that reply.
 
 In character, she doesn't "search the internet": like Faust in *Limbus Company*, she simply knows, because she draws on the Gesellschaft. If a look-up fails or isn't set up, she answers from her own knowledge.
 
@@ -61,26 +65,27 @@ In character, she doesn't "search the internet": like Faust in *Limbus Company*,
 ### Speed
 
 - Models are warmed up at startup, so the first reply isn't slowed by loading.
-- Replies are streamed: Faust starts speaking her first sentence (about 0.1–0.3 s after the judge) while the rest is still being written.
-- A look-up adds about 1–2 s for the search.
+- Replies are streamed: Faust starts speaking her first sentence while the rest is still being written.
+- With Groq, the first sentence usually arrives well under a second after the judge. A look-up adds about 1–3 s.
+- The judge is much slower when a game or other app is using the GPU.
 
 ## Evaluation
 
-**Judge:** `tests/addressee_test.py` runs a labelled test set (direct address, mentions, other people's names, gaming self-talk, follow-ups at different delays, mishearings, unfinished sentences), and reports mistakes by type:
+The judge is measured on three labelled test sets, run against the local model:
 
-| Result | |
-|---|---|
-| Accuracy | **48 / 49** |
-| False alarms (replies when not spoken to) | 0 |
-| Misses (ignores the user) | 0 |
-| Cut-offs (replies to half a sentence) | 0 |
-| Slow (waits when it didn't need to) | 1 |
+| Test | What it covers | Right | False alarms | Misses |
+|---|---|---|---|---|
+| `tests/judge_test.py` | single lines graded from "not for her" to "for her" (clear cases scored) | 54 / 62 | 3 | 5 |
+| `tests/session_test.py` | whole conversations (clear cases scored) | 45 / 57 | 10 | 2 |
+| `tests/addressee_test.py` | direct address, mentions, self-talk, follow-ups, mishearings, unfinished sentences | 46 / 49 | 2 | 0 |
 
-Model choice: on the first test set, Llama 3.2 3B scored 19/22 (with false alarms on open questions), while Llama 3.1 8B got every case right, so the 8B is used for the judge, the router and replies.
+A false alarm is replying when not spoken to; a miss is ignoring you. The judge is deliberately tuned to lean towards replying, so false alarms are the more common mistake.
 
-**Persona:** `tests/persona_test.py` runs 24 cases (taken from live sessions plus general questions), 3 times each since replies vary, and flags known slip types: commenting on the user's message instead of replying, talking like a machine, asking what to talk about, claiming things she can't do, and formatting that doesn't work out loud. Current result: **61 / 72** clean replies. Remaining slips are tracked in #23.
+Model choice: on an early test set, Llama 3.2 3B scored 19/22 (with false alarms on open questions), while Llama 3.1 8B got every case right, so the 8B is used.
 
-**Logs:** every reply is logged to `logs/` (one file per session) with the exact messages Faust saw, so live mistakes can be traced and turned into test cases. The folder is gitignored, since it holds real conversations.
+**Persona:** `tests/persona_test.py` runs 24 cases against the local model, 3 times each since replies vary, and flags known slip types: commenting on the user's message instead of replying, talking like a machine, asking what to talk about, claiming things she can't do, and formatting that doesn't work out loud. Last recorded result: **61 / 72** clean replies. Remaining slips are tracked in #23.
+
+**Logs:** judge decisions, local replies and the console output are logged to `logs/`, so live mistakes can be traced and turned into test cases. The folder is gitignored, since it holds real conversations.
 
 ## Requirements
 
@@ -88,6 +93,7 @@ Model choice: on the first test set, Llama 3.2 3B scored 19/22 (with false alarm
 - Python 3.11
 - [Ollama](https://ollama.com) with the `llama3.1:8b` model
 - A microphone and **headphones** (on speakers, Faust can hear herself; see #7)
+- Optional: a free [Groq](https://console.groq.com) API key for faster, better replies
 - Optional: a free [Tavily](https://tavily.com) API key for live look-ups
 
 ## Setup
@@ -108,13 +114,14 @@ Download a Piper voice into `voices/` (both files):
 
 from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/jenny_dioco/medium).
 
-**Live look-ups (optional):** create a file called `.env` in the project folder containing:
+**API keys (optional):** add them through **Settings** in the tray menu, which saves them to `%APPDATA%\FAUST\.env`, or create a file called `.env` in the project folder containing:
 
 ```
+GROQ_API_KEY=your-key-here
 TAVILY_API_KEY=your-key-here
 ```
 
-`.env` is gitignored. Never commit or share your key. Without a key, FAUST runs normally, just without look-ups.
+Once the `%APPDATA%` file exists, it is used instead of the project one. `.env` is gitignored. Never commit or share your keys. Without them, FAUST runs locally, without look-ups.
 
 The Parakeet speech model downloads automatically on the first run.
 
@@ -128,11 +135,27 @@ python src/faust_assistant/app.py
 
 Talk normally. Use her name to start a conversation; follow-ups right after she speaks don't need it.
 
+## Build the exe
+
+With the setup above done, including the voice files:
+
+```bash
+pip install pyinstaller
+python build_exe.py
+```
+
+This creates `dist/FAUST/FAUST.exe`. Share the whole `dist/FAUST` folder. No keys, logs or profile are bundled. The other computer still needs Ollama and the model, and the speech model (about 2.4 GB) downloads on the first run. The build hasn't been tested on a clean PC yet.
+
 ## Tests
 
 ```bash
-python tests/addressee_test.py     # judge accuracy, mistakes by type, speed
+python -m pytest tests/unit        # logic tests, no models needed (also run in CI)
+python tests/judge_test.py         # judge on graded lines
+python tests/session_test.py       # judge on whole conversations
+python tests/addressee_test.py     # judge mistakes by type, speed
+python tests/profile_test.py       # what gets saved to the profile
 python tests/persona_test.py       # persona slips by type, 3 runs per case
+python tests/lookup_test.py        # search decisions (needs a Groq key)
 ```
 
 ## Privacy
@@ -161,10 +184,10 @@ Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`, or `%APPDATA%
   - ✅ Streaming replies and model warm-up
   - ✅ More accurate speech-to-text (Parakeet)
   - ✅ Live look-ups
-  - Tests and CI (#10)
-  - Tray app with a mute toggle, and a packaged `.exe` (#30)
+  - ✅ Tests and CI (#10)
+  - ✅ Tray app with mute, and a packaged `.exe` (#30)
   - Demo video (#11)
-- **Future:** long-term memory and a user profile (#8), interruptions (#7), a better voice (#24), proactive help (#25), manual overrides (#6)
+- **Future:** long-term memory (#8, a user profile is in), talking over her to interrupt (#7, clicking the orb works), a better voice (#24), proactive help (#25), manual overrides (#6, partly covered by the orb)
 
 See the [issues](https://github.com/JamYeet/FAUST/issues) for details.
 
