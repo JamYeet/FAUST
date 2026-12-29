@@ -6,7 +6,7 @@
 
 Most voice assistants need a wake word. FAUST doesn't. She listens all the time and decides for herself whether you're speaking to her, staying quiet when you mutter at a game, talk to someone else, or mention her in passing, and answering when you actually address her.
 
-> 🎥 Demo video coming soon (#11).
+[![Watch the FAUST demo](assets/demo-thumbnail.png)](https://youtu.be/TEeuKtnbaZM)
 
 ## How it works
 
@@ -186,7 +186,7 @@ Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`, or `%APPDATA%
   - ✅ Live look-ups
   - ✅ Tests and CI (#10)
   - ✅ Tray app with mute, and a packaged `.exe` (#30)
-  - Demo video (#11)
+  - ✅ [Demo video](https://youtu.be/TEeuKtnbaZM) (#11)
 - **Future:** long-term memory (#8, a user profile is in), talking over her to interrupt (#7, clicking the orb works), a better voice (#24), proactive help (#25), manual overrides (#6, partly covered by the orb)
 
 See the [issues](https://github.com/JamYeet/FAUST/issues) for details.
