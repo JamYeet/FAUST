@@ -8,6 +8,28 @@ Most voice assistants need a wake word. FAUST doesn't. She listens all the time 
 
 [![Watch the FAUST demo](assets/demo-thumbnail.png)](https://youtu.be/TEeuKtnbaZM)
 
+**[Download for Windows](https://github.com/JamYeet/FAUST/releases/latest)** · [Watch the demo](https://youtu.be/TEeuKtnbaZM)
+
+## Features
+
+- No wake word: she decides whether each line was meant for her
+- Follow-ups without repeating her name
+- A desktop orb and tray menu: deafen, mute, volume, settings and logs
+- Click the orb to talk to her directly, or to interrupt her
+- Live web search for current information (optional)
+- Remembers what she overhears during a session, and saves lasting facts about you
+- Speech-to-text, the judge and the voice run on your own computer
+
+## Download
+
+1. Install [Ollama](https://ollama.com), then run `ollama pull llama3.1:8b`.
+2. Get `FAUST-windows.zip` from the [latest release](https://github.com/JamYeet/FAUST/releases/latest), unzip it and run `FAUST/FAUST.exe`.
+3. Wait on the first run while the speech model (about 2.4 GB) downloads.
+
+No Python is needed. Windows may warn that the app is unrecognised, because it isn't code signed. To add API keys, right-click the orb and choose **Settings**. The build hasn't been tested on a clean PC yet.
+
+Searches for weather and other local things assume Sydney. To change that, edit `LOCATION` in `src/faust_assistant/lookup.py` and run from source.
+
 ## How it works
 
 ```
@@ -83,11 +105,20 @@ A false alarm is replying when not spoken to; a miss is ignoring you. The judge 
 
 Model choice: on an early test set, Llama 3.2 3B scored 19/22 (with false alarms on open questions), while Llama 3.1 8B got every case right, so the 8B is used.
 
-**Persona:** `tests/persona_test.py` runs 24 cases against the local model, 3 times each since replies vary, and flags known slip types: commenting on the user's message instead of replying, talking like a machine, asking what to talk about, claiming things she can't do, and formatting that doesn't work out loud. Last recorded result: **61 / 72** clean replies. Remaining slips are tracked in #23.
+**Persona:** `tests/persona_test.py` runs 24 cases and flags known slip types: commenting on the user's message instead of replying, talking like a machine, asking what to talk about, claiming things she can't do, and formatting that doesn't work out loud. Last recorded results:
+
+| Model | Runs per case | Clean replies |
+|---|---|---|
+| Local Llama 3.1 8B | 3 | **68 / 72** |
+| Groq gpt-oss-120b (`--cloud`) | 1 | **21 / 24** |
+
+The script only catches known wording, so the printed replies are worth reading too.
 
 **Logs:** judge decisions, local replies and the console output are logged to `logs/`, so live mistakes can be traced and turned into test cases. The folder is gitignored, since it holds real conversations.
 
 ## Requirements
+
+For running from source. The download needs the same, apart from Python.
 
 - Windows with an NVIDIA GPU with 8 GB of VRAM (developed on an RTX 3070). The language model runs on the GPU, so other GPU-heavy apps such as games make her slower.
 - Python 3.11
@@ -96,7 +127,7 @@ Model choice: on an early test set, Llama 3.2 3B scored 19/22 (with false alarms
 - Optional: a free [Groq](https://console.groq.com) API key for faster, better replies
 - Optional: a free [Tavily](https://tavily.com) API key for live look-ups
 
-## Setup
+## Run from source
 
 ```bash
 git clone https://github.com/JamYeet/FAUST.git
@@ -114,7 +145,7 @@ Download a Piper voice into `voices/` (both files):
 
 from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/jenny_dioco/medium).
 
-**API keys (optional):** add them through **Settings** in the tray menu, which saves them to `%APPDATA%\FAUST\.env`, or create a file called `.env` in the project folder containing:
+**API keys (optional):** add them through **Settings** in the orb or tray menu, which saves them to `%APPDATA%\FAUST\.env`, or create a file called `.env` in the project folder containing:
 
 ```
 GROQ_API_KEY=your-key-here
@@ -125,9 +156,7 @@ Once the `%APPDATA%` file exists, it is used instead of the project one. `.env` 
 
 The Parakeet speech model downloads automatically on the first run.
 
-## Run
-
-Start Ollama, then:
+Then start Ollama and run:
 
 ```bash
 python src/faust_assistant/app.py
@@ -144,7 +173,7 @@ pip install pyinstaller
 python build_exe.py
 ```
 
-This creates `dist/FAUST/FAUST.exe`. Share the whole `dist/FAUST` folder. No keys, logs or profile are bundled. The other computer still needs Ollama and the model, and the speech model (about 2.4 GB) downloads on the first run. The build hasn't been tested on a clean PC yet.
+This creates `dist/FAUST/FAUST.exe`. Share the whole `dist/FAUST` folder. `assets/faust.ico` is used as its icon. No keys, logs or profile are bundled. The other computer still needs Ollama and the model, and the speech model (about 2.4 GB) downloads on the first run. The build hasn't been tested on a clean PC yet.
 
 ## Tests
 
@@ -180,14 +209,22 @@ Your profile (`%APPDATA%\FAUST\profile.md`) and the logs (`logs/`, or `%APPDATA%
 ## Roadmap
 
 - **v1: Working demo** ✅ (listening, transcription, judge, persona replies, voice, evaluation)
-- **v2: Real assistant** (in progress)
-  - ✅ Streaming replies and model warm-up
-  - ✅ More accurate speech-to-text (Parakeet)
-  - ✅ Live look-ups
-  - ✅ Tests and CI (#10)
-  - ✅ Tray app with mute, and a packaged `.exe` (#30)
-  - ✅ [Demo video](https://youtu.be/TEeuKtnbaZM) (#11)
-- **Future:** long-term memory (#8, a user profile is in), talking over her to interrupt (#7, clicking the orb works), a better voice (#24), proactive help (#25), manual overrides (#6, partly covered by the orb)
+- **v2: Real assistant** ✅
+  - Streaming replies and model warm-up
+  - More accurate speech-to-text (Parakeet)
+  - Groq replies and live look-ups
+  - User profile
+  - Desktop orb, tray app and a packaged `.exe` (#30)
+  - Tests and CI (#10)
+  - [Demo video](https://youtu.be/TEeuKtnbaZM) (#11)
+- **Future:**
+  - Let the judge use the profile
+  - Memory of past conversations (#8)
+  - Talking over her to interrupt (#7)
+  - A better voice (#24)
+  - Proactive help (#25)
+  - Manual overrides (#6)
+  - Persona and answer quality (#23, #38)
 
 See the [issues](https://github.com/JamYeet/FAUST/issues) for details.
 
@@ -199,4 +236,4 @@ Voice: [Jenny (Dioco)](https://github.com/dioco-group/jenny-tts-dataset), throug
 
 ## License
 
-FAUST's code is MIT licensed (see `LICENSE`). It installs third-party packages under their own licenses, including Piper TTS (GPL-3.0).
+FAUST's code is MIT licensed (see `LICENSE`). It installs third-party packages under their own licenses, including Piper TTS (GPL-3.0). The downloadable build includes Piper, so it is distributed under GPL-3.0.
