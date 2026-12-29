@@ -13,7 +13,7 @@ if missing:
     raise SystemExit(f"Download the Piper voice first, missing: {', '.join(missing)}")
 
 args = [str(SOURCE / "app.py"), "--name", "FAUST", "--onedir", "--console", "--noconfirm",
-        "--paths", str(SOURCE),
+        "--paths", str(SOURCE), "--icon", str(ROOT / "assets" / "faust.ico"),
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build")]
 for path in VOICE_FILES:
     args += ["--add-data", f"{path};voices"]
