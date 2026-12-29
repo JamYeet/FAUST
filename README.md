@@ -195,6 +195,8 @@ See the [issues](https://github.com/JamYeet/FAUST/issues) for details.
 
 Faust's name and personality are inspired by **Faust from *Limbus Company*** by Project Moon. FAUST is an independent fan project. It isn't affiliated with or endorsed by Project Moon, and it doesn't include any of the game's assets or dialogue.
 
+Voice: [Jenny (Dioco)](https://github.com/dioco-group/jenny-tts-dataset), through Piper.
+
 ## License
 
 FAUST's code is MIT licensed (see `LICENSE`). It installs third-party packages under their own licenses, including Piper TTS (GPL-3.0).
