@@ -26,7 +26,7 @@ Most voice assistants need a wake word. FAUST doesn't. She listens all the time 
 2. Get `FAUST-windows.zip` from the [latest release](https://github.com/JamYeet/FAUST/releases/latest), unzip it and run `FAUST/FAUST.exe`.
 3. Wait on the first run while the speech model (about 2.4 GB) downloads.
 
-No Python is needed. Windows may warn that the app is unrecognised, because it isn't code signed. To add API keys, right-click the orb and choose **Settings**. The build hasn't been tested on a clean PC yet.
+It runs on Windows 10 and should work on Windows 11, though only 10 has been tested. No Python is needed. Windows may warn that the app is unrecognised, because it isn't code signed. To add API keys, right-click the orb and choose **Settings**.
 
 Searches for weather and other local things assume Sydney. To change that, edit `LOCATION` in `src/faust_assistant/lookup.py` and run from source.
 
@@ -120,7 +120,7 @@ The script only catches known wording, so the printed replies are worth reading 
 
 For running from source. The download needs the same, apart from Python.
 
-- Windows with an NVIDIA GPU with 8 GB of VRAM (developed on an RTX 3070). The language model runs on the GPU, so other GPU-heavy apps such as games make her slower.
+- Windows 10 or 11 (tested on 10) with an NVIDIA GPU with 8 GB of VRAM (developed on an RTX 3070). The language model runs on the GPU, so other GPU-heavy apps such as games make her slower.
 - Python 3.11
 - [Ollama](https://ollama.com) with the `llama3.1:8b` model
 - A microphone and **headphones** (on speakers, Faust can hear herself; see #7)
@@ -173,7 +173,7 @@ pip install pyinstaller
 python build_exe.py
 ```
 
-This creates `dist/FAUST/FAUST.exe`. Share the whole `dist/FAUST` folder. `assets/faust.ico` is used as its icon. No keys, logs or profile are bundled. The other computer still needs Ollama and the model, and the speech model (about 2.4 GB) downloads on the first run. The build hasn't been tested on a clean PC yet.
+This creates `dist/FAUST/FAUST.exe`. Share the whole `dist/FAUST` folder. `assets/faust.ico` is used as its icon. No keys, logs or profile are bundled. The other computer still needs Ollama and the model, and the speech model (about 2.4 GB) downloads on the first run.
 
 ## Tests
 

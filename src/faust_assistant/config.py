@@ -11,6 +11,7 @@ PROJECT_ENV = BUNDLE_DIR / ".env"
 
 SETTING_KEYS = ["GROQ_API_KEY", "TAVILY_API_KEY"]
 OLLAMA_URL = "http://localhost:11434/api/tags"
+TAVILY_USAGE_URL = "https://api.tavily.com/usage"
 
 
 def load_settings():
@@ -47,5 +48,17 @@ def test_groq_key(key):
         from groq import Groq
         Groq(api_key=key, timeout=5, max_retries=0).models.list()
         return True
+    except Exception:
+        return False
+
+
+def test_tavily_key(key):
+    """Reads the account's usage rather than running a search. True if Tavily accepts the key."""
+    if not key:
+        return False
+    try:
+        request = urllib.request.Request(TAVILY_USAGE_URL, headers={"Authorization": f"Bearer {key}"})
+        with urllib.request.urlopen(request, timeout=5):
+            return True
     except Exception:
         return False

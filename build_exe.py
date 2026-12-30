@@ -17,6 +17,7 @@ args = [str(SOURCE / "app.py"), "--name", "FAUST", "--onedir", "--console", "--n
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build"), "--specpath", str(ROOT / "build")]
 for path in VOICE_FILES:
     args += ["--add-data", f"{path};voices"]
+args += ["--add-data", f"{ROOT / 'assets' / 'faust.ico'};assets"]
 for package in ("silero_vad", "piper", "onnx_asr"):
     args += ["--collect-data", package]
 for distribution in ("onnx-asr", "silero-vad"):

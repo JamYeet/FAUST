@@ -2,13 +2,15 @@ import threading
 
 import ollama
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QVBoxLayout)
 
 import cloud
 import lookup
-from config import check_ollama, load_settings, save_settings, test_groq_key
+from config import check_ollama, load_settings, save_settings, test_groq_key, test_tavily_key
 from llm import MODEL
+from paths import ICON_PATH
 
 OLLAMA_DOWNLOAD = "https://ollama.com/download"
 
@@ -24,6 +26,7 @@ class SettingsWindow(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("FAUST settings")
+        self.setWindowIcon(QIcon(str(ICON_PATH)))
         self.setMinimumWidth(480)
         settings = load_settings()
 
@@ -44,6 +47,12 @@ class SettingsWindow(QDialog):
         self.tavily_box = QLineEdit(settings["TAVILY_API_KEY"])
         self.tavily_box.setEchoMode(QLineEdit.Password)
         self.tavily_box.setPlaceholderText("Optional: needed for web search")
+        tavily_button = QPushButton("Test")
+        tavily_button.clicked.connect(self.on_test_tavily)
+        tavily_row = QHBoxLayout()
+        tavily_row.addWidget(self.tavily_box)
+        tavily_row.addWidget(tavily_button)
+        self.tavily_result = QLabel("")
 
         self.ollama_label = QLabel()
         self.ollama_label.setTextFormat(Qt.RichText)
@@ -61,7 +70,8 @@ class SettingsWindow(QDialog):
         form = QFormLayout()
         form.addRow("Groq API key", groq_row)
         form.addRow("", self.groq_result)
-        form.addRow("Tavily API key", self.tavily_box)
+        form.addRow("Tavily API key", tavily_row)
+        form.addRow("", self.tavily_result)
         form.addRow("Ollama", self.ollama_label)
         form.addRow("", ollama_buttons)
 
@@ -131,6 +141,14 @@ class SettingsWindow(QDialog):
             self.groq_result.setText("✓ Key works")
         else:
             self.groq_result.setText("✗ Groq didn't accept this key (or there's no internet)")
+
+    def on_test_tavily(self):
+        self.tavily_result.setText("Testing...")
+        QApplication.processEvents()
+        if test_tavily_key(self.tavily_box.text().strip()):
+            self.tavily_result.setText("✓ Key works")
+        else:
+            self.tavily_result.setText("✗ Tavily didn't accept this key (or there's no internet)")
 
     def on_save(self):
         settings = {

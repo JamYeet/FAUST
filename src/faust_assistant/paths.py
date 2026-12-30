@@ -9,3 +9,4 @@ CONFIG_DIR = Path(os.getenv("APPDATA", Path.home())) / "FAUST"
 
 LOG_DIR = (CONFIG_DIR if PACKAGED else BUNDLE_DIR) / "logs"
 VOICE_PATH = BUNDLE_DIR / "voices" / "en_GB-jenny_dioco-medium.onnx"
+ICON_PATH = BUNDLE_DIR / "assets" / "faust.ico"
